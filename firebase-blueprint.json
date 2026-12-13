@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "A customer design brief submitted from the Smart Don Graphics Design Assistant.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "occasion": { "type": "string", "maxLength": 300 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "style": { "type": "string", "maxLength": 300 },
+        "assets": { "type": "string", "maxLength": 160 },
+        "size": { "type": "string", "maxLength": 160 },
+        "deadline": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 60 },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_progress", "completed", "archived"]
+        },
+        "notes": { "type": "string", "maxLength": 500 },
+        "trackingCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type", "phone", "status", "createdAt", "updatedAt"]
+    },
+    "OrderTrack": {
+      "title": "OrderTrack",
+      "description": "Non-PII public order progress, draft proof approval, and receipt summary record keyed by tracking code.",
+      "type": "object",
+      "properties": {
+        "trackingCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "firstName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "designType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "stage": {
+          "type": "string",
+          "enum": ["received", "drafting", "review", "revisions", "ready"]
+        },
+        "statusNote": { "type": "string", "maxLength": 240 },
+        "eta": { "type": "string", "maxLength": 80 },
+        "proofImageUrl": { "type": "string", "maxLength": 250000 },
+        "proofStatus": {
+          "type": "string",
+          "enum": ["none", "pending_review", "revision_requested", "approved"]
+        },
+        "clientFeedback": { "type": "string", "maxLength": 400 },
+        "revisionsUsed": { "type": "integer" },
+        "receiptAmount": { "type": "string", "maxLength": 40 },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "deposit_paid", "paid"]
+        },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackingCode", "firstName", "designType", "stage", "updatedAt"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "A portfolio design managed in the studio catalog.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cat": {
+          "type": "string",
+          "enum": [
+            "Birthday",
+            "Food & drinks",
+            "Product promos",
+            "Brand & print",
+            "Events",
+            "Logos"
+          ]
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000,
+          "pattern": "^(https://|/assets/|data:image/(jpeg|jpg|png|webp);base64,).+"
+        },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "cat", "imageUrl", "hidden", "createdAt", "updatedAt"]
+    },
+    "PricingItem": {
+      "title": "PricingItem",
+      "description": "A studio service pricing tier managed by the studio owner.",
+      "type": "object",
+      "properties": {
+        "service": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isNumeric": { "type": "boolean" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["service", "price", "isNumeric", "description", "sortOrder", "updatedAt"]
+    },
+    "PromoDeal": {
+      "title": "PromoDeal",
+      "description": "A studio promotional bundle managed by the studio owner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "savingsLabel": { "type": "string", "maxLength": 40 },
+        "bundlePrice": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "regularPrice": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "bundlePrice", "description", "active", "sortOrder", "updatedAt"]
+    },
+    "PromoBannerSetting": {
+      "title": "PromoBannerSetting",
+      "description": "Public announcement banner configuration for studio promotions.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "ctaLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "targetHref": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "headline", "ctaLabel", "targetHref", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Studio administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer design briefs routed to the Smart Don Studio Inbox."
+    },
+    "/orderTracks/{trackingCode}": {
+      "schema": { "$ref": "#/entities/OrderTrack" },
+      "description": "Non-PII client order tracking milestones, draft proofs, and receipt details."
+    },
+    "/portfolioItems/{itemId}": {
+      "schema": { "$ref": "#/entities/PortfolioItem" },
+      "description": "Custom studio portfolio additions or overrides managed by the owner."
+    },
+    "/pricingItems/{priceId}": {
+      "schema": { "$ref": "#/entities/PricingItem" },
+      "description": "Studio pricing tiers managed by the owner."
+    },
+    "/promoDeals/{dealId}": {
+      "schema": { "$ref": "#/entities/PromoDeal" },
+      "description": "Special bundle offers managed by the studio owner."
+    },
+    "/studioSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PromoBannerSetting" },
+      "description": "Public site-wide studio announcement banner settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Additional studio admin UIDs."
+    }
+  }
+}

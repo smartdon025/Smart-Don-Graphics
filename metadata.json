@@ -1,0 +1,6 @@
+{
+  "name": "Smart Don Graphics",
+  "description": "Portfolio and WhatsApp design studio for Smart Don Graphics in Tamale, Ghana. Flyers, birthday designs, logos, business cards, and banners.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

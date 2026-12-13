@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" fill="none">
+  <path d="M8 17.5C8 15.567 9.567 14 11.5 14H15.2L17.8 9.8C18.42 8.8 19.51 8.2 20.69 8.2H29.31C30.49 8.2 31.58 8.8 32.2 9.8L34.8 14H38.5C40.433 14 42 15.567 42 17.5V20M42 34.5C42 36.433 40.433 38 38.5 38H11.5C9.567 38 8 36.433 8 34.5V17.5" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="26" r="8.2" stroke="#FFB400" stroke-width="3"/>
+  <circle cx="25" cy="26" r="4" fill="#FF3D81"/>
+  <text x="50" y="33" fill="#FFFFFF" font-family="'Bricolage Grotesque', system-ui, sans-serif" font-weight="800" font-size="24" letter-spacing="-0.03em">SD</text>
+  <text x="88" y="33" fill="#FFB400" font-family="'Bricolage Grotesque', system-ui, sans-serif" font-weight="700" font-size="20" letter-spacing="-0.02em">Graphics</text>
+</svg>

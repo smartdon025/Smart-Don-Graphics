@@ -1,0 +1,323 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'aliwala377@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidImageSource(url) {
+      return url is string &&
+        url.size() >= 9 &&
+        url.size() <= 250000 &&
+        (
+          url[0:8] == 'https://' ||
+          url[0:8] == '/assets/' ||
+          (url.size() > 23 && url[0:23] == 'data:image/jpeg;base64,') ||
+          (url.size() > 22 && url[0:22] == 'data:image/jpg;base64,') ||
+          (url.size() > 22 && url[0:22] == 'data:image/png;base64,') ||
+          (url.size() > 23 && url[0:23] == 'data:image/webp;base64,')
+        );
+    }
+
+    function isValidInquiryFields(data) {
+      return data.keys().hasAll(['name', 'type', 'phone', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'type', 'occasion', 'text', 'style', 'assets',
+          'size', 'deadline', 'phone', 'status', 'notes', 'trackingCode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 60 &&
+        isOptString(data, 'occasion', 300) &&
+        isOptString(data, 'text', 1000) &&
+        isOptString(data, 'style', 300) &&
+        isOptString(data, 'assets', 160) &&
+        isOptString(data, 'size', 160) &&
+        isOptString(data, 'deadline', 120) &&
+        isOptString(data, 'notes', 500) &&
+        (!('trackingCode' in data) || (
+          data.trackingCode is string &&
+          data.trackingCode.size() >= 4 &&
+          data.trackingCode.size() <= 32 &&
+          data.trackingCode.matches('^[A-Z0-9\\-]+$')
+        )) &&
+        data.status in ['new', 'in_progress', 'completed', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTrack(data, pathCode) {
+      return data.keys().hasAll(['trackingCode', 'firstName', 'designType', 'stage', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'trackingCode', 'firstName', 'designType', 'stage', 'statusNote', 'eta',
+          'proofImageUrl', 'proofStatus', 'clientFeedback', 'revisionsUsed',
+          'receiptAmount', 'paymentStatus', 'paymentMethod', 'updatedAt'
+        ]) &&
+        data.trackingCode is string &&
+        data.trackingCode == pathCode &&
+        data.trackingCode.size() >= 4 &&
+        data.trackingCode.size() <= 32 &&
+        data.trackingCode.matches('^[A-Z0-9\\-]+$') &&
+        data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60 &&
+        data.designType is string && data.designType.size() >= 1 && data.designType.size() <= 120 &&
+        data.stage in ['received', 'drafting', 'review', 'revisions', 'ready'] &&
+        isOptString(data, 'statusNote', 240) &&
+        isOptString(data, 'eta', 80) &&
+        (!('proofImageUrl' in data) || data.proofImageUrl == '' || isValidImageSource(data.proofImageUrl)) &&
+        (!('proofStatus' in data) || data.proofStatus in ['none', 'pending_review', 'revision_requested', 'approved']) &&
+        isOptString(data, 'clientFeedback', 400) &&
+        (!('revisionsUsed' in data) || (data.revisionsUsed is int && data.revisionsUsed >= 0 && data.revisionsUsed <= 2)) &&
+        isOptString(data, 'receiptAmount', 40) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'deposit_paid', 'paid']) &&
+        isOptString(data, 'paymentMethod', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClientProofAction() {
+      let currRev = ('revisionsUsed' in existing()) ? existing().revisionsUsed : 0;
+      return ('proofImageUrl' in existing()) &&
+        existing().proofImageUrl is string &&
+        existing().proofImageUrl.size() > 8 &&
+        ('proofStatus' in existing()) &&
+        existing().proofStatus == 'pending_review' &&
+        incoming().trackingCode == existing().trackingCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'proofStatus', 'clientFeedback', 'revisionsUsed', 'stage', 'updatedAt'
+        ]) &&
+        (
+          (
+            incoming().proofStatus == 'approved' &&
+            incoming().stage == 'ready' &&
+            ((!('revisionsUsed' in incoming()) && !('revisionsUsed' in existing())) || incoming().revisionsUsed == currRev)
+          ) ||
+          (
+            incoming().proofStatus == 'revision_requested' &&
+            incoming().stage == 'revisions' &&
+            currRev < 2 &&
+            ('revisionsUsed' in incoming()) &&
+            incoming().revisionsUsed == currRev + 1 &&
+            ('clientFeedback' in incoming()) &&
+            incoming().clientFeedback is string &&
+            incoming().clientFeedback.size() >= 3 &&
+            incoming().clientFeedback.size() <= 400
+          )
+        );
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll(['title', 'cat', 'imageUrl', 'hidden', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'cat', 'imageUrl', 'hidden', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.cat in ['Birthday', 'Food & drinks', 'Product promos', 'Brand & print', 'Events', 'Logos'] &&
+        isValidImageSource(data.imageUrl) &&
+        data.hidden is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPricingItem(data) {
+      return data.keys().hasAll(['service', 'price', 'isNumeric', 'description', 'sortOrder', 'updatedAt']) &&
+        data.keys().hasOnly(['service', 'price', 'isNumeric', 'description', 'sortOrder', 'updatedAt']) &&
+        data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 120 &&
+        data.price is string && data.price.size() >= 1 && data.price.size() <= 40 &&
+        data.isNumeric is bool &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoDeal(data) {
+      return data.keys().hasAll(['title', 'bundlePrice', 'description', 'active', 'sortOrder', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'savingsLabel', 'bundlePrice', 'regularPrice', 'description', 'active', 'sortOrder', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isOptString(data, 'savingsLabel', 40) &&
+        data.bundlePrice is string && data.bundlePrice.size() >= 1 && data.bundlePrice.size() <= 40 &&
+        isOptString(data, 'regularPrice', 40) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+        data.active is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoBannerSetting(data) {
+      return data.keys().hasAll(['enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt']) &&
+        data.enabled is bool &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160 &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 40 &&
+        data.targetHref is string && data.targetHref.size() >= 1 && data.targetHref.size() <= 80 &&
+        (data.targetHref[0:1] == '#' || data.targetHref[0:1] == '/') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiryFields(incoming()) &&
+        incoming().status == 'new' &&
+        (!('notes' in incoming()) || incoming().notes == '') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(inquiryId) &&
+        isValidInquiryFields(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'trackingCode', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    match /orderTracks/{trackingCode} {
+      allow get: if isValidId(trackingCode);
+      allow list: if isAdmin();
+      allow create: if isValidId(trackingCode) &&
+        isValidOrderTrack(incoming(), trackingCode) &&
+        (isAdmin() || (
+          incoming().stage == 'received' &&
+          (!('proofImageUrl' in incoming()) || incoming().proofImageUrl == '') &&
+          (!('proofStatus' in incoming()) || incoming().proofStatus == 'none') &&
+          (!('revisionsUsed' in incoming()) || incoming().revisionsUsed == 0) &&
+          (!('paymentStatus' in incoming()) || incoming().paymentStatus == 'unpaid')
+        )) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(trackingCode) &&
+        isValidOrderTrack(incoming(), trackingCode) &&
+        (
+          (
+            isAdmin() &&
+            incoming().trackingCode == existing().trackingCode &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'firstName', 'designType', 'stage', 'statusNote', 'eta',
+              'proofImageUrl', 'proofStatus', 'clientFeedback', 'revisionsUsed',
+              'receiptAmount', 'paymentStatus', 'paymentMethod', 'updatedAt'
+            ])
+          ) ||
+          isValidClientProofAction()
+        );
+      allow delete: if isAdmin() && isValidId(trackingCode);
+    }
+
+    match /portfolioItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidPortfolioItem(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(itemId) &&
+        isValidPortfolioItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'cat', 'imageUrl', 'hidden', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /pricingItems/{priceId} {
+      allow get: if isValidId(priceId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(priceId) &&
+        isValidPricingItem(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(priceId) &&
+        isValidPricingItem(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['service', 'price', 'isNumeric', 'description', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(priceId);
+    }
+
+    match /promoDeals/{dealId} {
+      allow get: if isValidId(dealId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(dealId) &&
+        isValidPromoDeal(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(dealId) &&
+        isValidPromoDeal(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'savingsLabel', 'bundlePrice', 'regularPrice', 'description', 'active', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(dealId);
+    }
+
+    match /studioSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        settingId == 'promoBanner' &&
+        isValidPromoBannerSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        settingId == 'promoBanner' &&
+        isValidPromoBannerSetting(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isVerifiedEmail() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+  }
+}

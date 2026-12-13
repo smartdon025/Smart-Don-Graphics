@@ -1,0 +1,27 @@
+# Smart Don Graphics — Firestore Security Specification
+
+## 1. Data Invariants
+1. **Inquiries (`inquiries/{inquiryId}`)**: Only the verified Studio Admin (`aliwala377@gmail.com` with `email_verified == true` or listed in `admins/{uid}`) may `get`, `list`, `update`, or `delete` customer inquiries (containing PII such as phone numbers). Customers may `create` new inquiries only with `status == 'new'`, server timestamps (`request.time`), and strictly bounded string lengths.
+2. **Order Tracking (`orderTracks/{trackingCode}`)**: Split non-PII collection keyed by exact `trackingCode` (`^[A-Z0-9\-]{4,32}$`). Anyone with the exact `trackingCode` may `get` that single document; `list` and `delete` are strictly restricted to verified Studio Admins.
+   - Public `create` is restricted to `stage == 'received'`, no pre-approved proof, `revisionsUsed == 0`, and `paymentStatus == 'unpaid'`.
+   - Tiered `update`: Studio Admins can update all order milestone, draft proof, and payment/receipt fields. Clients holding the exact tracking code may ONLY update `proofStatus`, `clientFeedback`, `revisionsUsed`, `stage`, and `updatedAt` when a draft proof is currently `pending_review`, and may only either approve (`stage == 'ready'`, `revisionsUsed` unchanged) or request a revision while `revisionsUsed < 2` (`revisionsUsed == existing + 1`, non-empty feedback). Clients can NEVER modify `paymentStatus`, `receiptAmount`, `proofImageUrl`, `firstName`, or `designType`.
+3. **Portfolio Items (`portfolioItems/{itemId}`)**: Publicly readable catalog entries (`get`, `list`). Only verified Studio Admins may write. Image URLs are validated with O(1) prefix checks (`https://`, `/assets/`, or bounded `data:image/...;base64,`).
+4. **Pricing Items (`pricingItems/{priceId}`)**: Publicly readable rate card tiers; admin-only writes.
+5. **Promo Deals (`promoDeals/{dealId}`) & Studio Settings (`studioSettings/{settingId}`)**: Publicly readable promotional bundles and announcement bar config (`get`, `list`); strictly admin-only writes (`create`, `update`, `delete`).
+6. **Admins (`admins/{userId}`)**: Users cannot self-assign admin privileges. Only an existing verified Studio Admin can manage `admins`.
+
+## 2. Adversarial Payloads Tested ("Dirty Dozen+")
+1. Unauthenticated `list` or `get` on `inquiries` -> **DENIED**.
+2. Unauthenticated `list` on `orderTracks` -> **DENIED**.
+3. Non-admin `create` on `orderTracks` with `stage: "ready"` or `paymentStatus: "paid"` -> **DENIED**.
+4. Non-admin `update` on `orderTracks` attempting to set `paymentStatus: "paid"` or `receiptAmount: "1"` -> **DENIED**.
+5. Non-admin `update` on `orderTracks` attempting to exceed `revisionsUsed > 2` -> **DENIED**.
+6. Non-admin `update` on `orderTracks` when `existing.proofStatus != 'pending_review'` -> **DENIED**.
+7. Non-admin `delete` on `orderTracks` -> **DENIED**.
+8. `orderTracks` create where `data.trackingCode != path.trackingCode` -> **DENIED**.
+9. Unverified email matching admin email (`email_verified: false`) -> **DENIED**.
+10. Inquiry `create` with extra ghost field `isAdmin: true` -> **DENIED**.
+11. Unauthenticated write on `promoDeals` or `studioSettings` -> **DENIED**.
+12. `studioSettings` create/update with `targetHref: "javascript:alert(1)"` -> **DENIED** (must start with `#` or `/`).
+13. Portfolio or proof image URL exceeding 250KB or using `javascript:` scheme -> **DENIED**.
+14. Non-admin self-registration into `admins/{uid}` -> **DENIED**.
