@@ -90,3 +90,47 @@ export async function optimizePortfolioImage(file: File): Promise<OptimizedImage
 
   throw new Error('Image is still too large after compression. Try a smaller photo.');
 }
+
+/**
+ * Center-crops and resizes a profile picture to a crisp 256x256 square JPEG
+ * so it loads instantly in the top-right navbar avatar and syncs cleanly in Firestore.
+ */
+export async function optimizeAvatarImage(file: File): Promise<OptimizedImageResult> {
+  const hasImageExtension = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+  if (file.type && !file.type.startsWith('image/') && !hasImageExtension) {
+    throw new Error('Please choose a valid photo (JPG, PNG, or WebP).');
+  }
+
+  const img = await loadImageFromFile(file);
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const sx = Math.max(0, Math.floor((img.naturalWidth - side) / 2));
+  const sy = Math.max(0, Math.floor((img.naturalHeight - side) / 2));
+
+  const targetSize = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = targetSize;
+  canvas.height = targetSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Browser canvas is unavailable for avatar resizing.');
+  }
+
+  ctx.fillStyle = '#14123a';
+  ctx.fillRect(0, 0, targetSize, targetSize);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+
+  for (const quality of [0.85, 0.72, 0.58]) {
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (dataUrl.length <= 85_000) {
+      return {
+        dataUrl,
+        approxKb: Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024)),
+        width: targetSize,
+        height: targetSize,
+      };
+    }
+  }
+
+  throw new Error('Profile photo could not be compressed small enough. Try another image.');
+}
+

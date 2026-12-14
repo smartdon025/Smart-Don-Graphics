@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Menu, X, Moon, Sun, MessageCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Menu, X, Moon, Sun, MessageCircle, UserCircle2, Settings } from 'lucide-react';
 import { SITE, buildWhatsAppUrl } from '../data/siteData';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -7,6 +7,10 @@ interface NavbarProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onOpenBrief: () => void;
+  onOpenClientAccount: () => void;
+  onOpenSettings: () => void;
+  clientDisplayName?: string | null;
+  clientPhotoUrl?: string | null;
 }
 
 const NAV_LINKS = [
@@ -17,9 +21,23 @@ const NAV_LINKS = [
   { label: 'Contact', href: '#contact' },
 ];
 
-export function Navbar({ theme, onToggleTheme, onOpenBrief }: NavbarProps) {
+export function Navbar({
+  theme,
+  onToggleTheme,
+  onOpenBrief,
+  onOpenClientAccount,
+  onOpenSettings,
+  clientDisplayName,
+  clientPhotoUrl,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
+  useEffect(() => {
+    setAvatarError(false);
+  }, [clientPhotoUrl]);
+
+  const avatarInitial = clientDisplayName?.trim().charAt(0).toUpperCase() || null;
   const whatsappUrl = buildWhatsAppUrl(SITE.messages.general);
 
   return (
@@ -65,8 +83,8 @@ export function Navbar({ theme, onToggleTheme, onOpenBrief }: NavbarProps) {
           ))}
         </nav>
 
-        {/* Zone 3: Single primary action on desktop + mobile drawer button */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3: Primary action + Top-right Profile Avatar + mobile drawer button */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <a
             href={whatsappUrl}
             target="_blank"
@@ -76,6 +94,43 @@ export function Navbar({ theme, onToggleTheme, onOpenBrief }: NavbarProps) {
             <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>WhatsApp us</span>
           </a>
+
+          <button
+            type="button"
+            onClick={onOpenClientAccount}
+            aria-label={
+              clientDisplayName
+                ? `${clientDisplayName} account & profile picture`
+                : 'Open client account & add profile picture'
+            }
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border-2 border-[#ffb400]/80 hover:border-[#ff3d81] bg-white/10 text-white transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
+          >
+            {clientPhotoUrl && !avatarError ? (
+              <img
+                src={clientPhotoUrl}
+                alt={clientDisplayName ? `${clientDisplayName} profile` : 'Client profile'}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : avatarInitial ? (
+              <span className="font-display text-sm font-extrabold text-[#ffb400]">
+                {avatarInitial}
+              </span>
+            ) : (
+              <UserCircle2 className="w-5 h-5 text-[#e6e3ff]" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open app settings"
+            title="App settings"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 hover:border-[#ffb400] text-[#e6e3ff] hover:text-[#ffb400] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
+          >
+            <Settings className="w-4.5 h-4.5" aria-hidden="true" />
+          </button>
 
           <button
             type="button"
@@ -121,6 +176,27 @@ export function Navbar({ theme, onToggleTheme, onOpenBrief }: NavbarProps) {
             >
               Track order
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenClientAccount();
+              }}
+              className="flex items-center min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-[#ffb400] transition-colors text-left cursor-pointer"
+            >
+              {clientDisplayName ? `Account (${clientDisplayName})` : 'Client account'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenSettings();
+              }}
+              className="flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-white transition-colors text-left cursor-pointer"
+            >
+              <Settings className="w-4 h-4 text-[#ffb400]" aria-hidden="true" />
+              <span>App settings</span>
+            </button>
           </div>
 
           <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">

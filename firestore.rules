@@ -191,6 +191,36 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidClientProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'vipCode',
+          'savedStyleIds', 'trackingCodes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoUrl', 'vipCode', 'brandDna',
+          'savedStyleIds', 'trackingCodes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoUrl' in data) || data.photoUrl == '' || isValidImageSource(data.photoUrl)) &&
+        data.vipCode is string && data.vipCode.size() >= 8 && data.vipCode.size() <= 24 &&
+        data.vipCode.matches('^SDG-VIP-[A-Z0-9]+$') &&
+        isOptString(data, 'brandDna', 300) &&
+        data.savedStyleIds is list &&
+        data.savedStyleIds.size() <= 40 &&
+        (data.savedStyleIds.size() == 0 || data.savedStyleIds[0] is int) &&
+        data.trackingCodes is list &&
+        data.trackingCodes.size() <= 20 &&
+        (data.trackingCodes.size() == 0 || (
+          data.trackingCodes[0] is string &&
+          data.trackingCodes[0].size() >= 4 &&
+          data.trackingCodes[0].size() <= 32
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     match /inquiries/{inquiryId} {
       allow get: if isAdmin() && isValidId(inquiryId);
       allow list: if isAdmin();
@@ -318,6 +348,44 @@ service cloud.firestore {
         isValidAdminUser(incoming()) &&
         incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /clientProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidClientProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedEmail() &&
+        isValidId(userId) &&
+        isValidClientProfile(incoming()) &&
+        (
+          (
+            isAdmin() &&
+            incoming().uid == existing().uid &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'vipCode', 'brandDna', 'savedStyleIds', 'trackingCodes', 'updatedAt'
+            ])
+          ) ||
+          (
+            request.auth.uid == userId &&
+            incoming().uid == existing().uid &&
+            incoming().email == existing().email &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'vipCode', 'brandDna', 'savedStyleIds', 'trackingCodes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || (isVerifiedEmail() && request.auth.uid == userId));
     }
   }
 }

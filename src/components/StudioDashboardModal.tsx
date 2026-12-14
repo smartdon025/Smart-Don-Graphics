@@ -299,6 +299,19 @@ export function StudioDashboardModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, authReady, isOwner]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleSignIn = async () => {
@@ -907,7 +920,7 @@ export function StudioDashboardModal({
                                   className="min-h-[38px] px-3 rounded-lg bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] text-xs font-semibold"
                                 >
                                   <option value="MTN MoMo">MTN MoMo</option>
-                                  <option value="Access Bank Transfer">Access Bank Transfer</option>
+                                  <option value="GCB Bank Transfer">GCB Bank Transfer</option>
                                   <option value="Cash">Cash</option>
                                 </select>
                               </div>
@@ -1541,7 +1554,7 @@ export function StudioDashboardModal({
                       >
                         <option value="#promo-bundles">Scroll to Promo Bundles</option>
                         <option value="#pricing">Scroll to Rate Card</option>
-                        <option value="#flyer-preview">Scroll to Flyer Previewer</option>
+                        <option value="#flyer-previewer">Scroll to Flyer Previewer</option>
                         <option value="#track-order">Scroll to Order Tracker</option>
                       </select>
                     </div>

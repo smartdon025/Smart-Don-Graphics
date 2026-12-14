@@ -12,6 +12,8 @@ interface FlyerTheme {
   id: string;
   name: string;
   bgClass: string;
+  swatchClass: string;
+  accentClass: string;
   accentHex: string;
   highlightHex: string;
   textClass: string;
@@ -23,7 +25,9 @@ const FLYER_THEMES: FlyerTheme[] = [
   {
     id: 'royal',
     name: 'Royal Indigo',
-    bgClass: 'bg-gradient-to-br from-[#14123a] via-[#221f66] to-[#3a36ff]',
+    bgClass: 'bg-[#14123a] bg-gradient-to-br from-[#14123a] via-[#221f66] to-[#3a36ff]',
+    swatchClass: 'bg-[#3a36ff]',
+    accentClass: 'text-[#ffb400]',
     accentHex: '#ffb400',
     highlightHex: '#ff3d81',
     textClass: 'text-white',
@@ -33,7 +37,9 @@ const FLYER_THEMES: FlyerTheme[] = [
   {
     id: 'vibrant',
     name: 'Hot Pink Pop',
-    bgClass: 'bg-gradient-to-br from-[#2a0a24] via-[#7b1548] to-[#ff3d81]',
+    bgClass: 'bg-[#7b1548] bg-gradient-to-br from-[#3b092c] via-[#9e1658] to-[#ff3d81]',
+    swatchClass: 'bg-[#ff3d81]',
+    accentClass: 'text-[#ffb400]',
     accentHex: '#ffb400',
     highlightHex: '#ffffff',
     textClass: 'text-white',
@@ -43,17 +49,21 @@ const FLYER_THEMES: FlyerTheme[] = [
   {
     id: 'obsidian',
     name: 'Luxury Gold',
-    bgClass: 'bg-gradient-to-br from-[#0b0b12] via-[#191825] to-[#2c2512]',
+    bgClass: 'bg-[#1f1a0d] bg-gradient-to-br from-[#0e0c07] via-[#2a220e] to-[#7a5c14]',
+    swatchClass: 'bg-[#f5b82e]',
+    accentClass: 'text-[#f5b82e]',
     accentHex: '#f5b82e',
     highlightHex: '#ffffff',
     textClass: 'text-white',
-    subTextClass: 'text-[#e5ddc7]',
+    subTextClass: 'text-[#f3e7c3]',
     badgeBgClass: 'bg-[#f5b82e] text-[#0b0b12]',
   },
   {
     id: 'fresh',
     name: 'Tamale Fresh',
-    bgClass: 'bg-gradient-to-br from-[#06291b] via-[#0d4d32] to-[#1faa59]',
+    bgClass: 'bg-[#0d4d32] bg-gradient-to-br from-[#06291b] via-[#0d5c3a] to-[#1faa59]',
+    swatchClass: 'bg-[#1faa59]',
+    accentClass: 'text-[#ffb400]',
     accentHex: '#ffb400',
     highlightHex: '#ffffff',
     textClass: 'text-white',
@@ -79,7 +89,7 @@ const TEMPLATE_DEFAULTS: Record<
     headline: 'HALIMA AT 25',
     dateLine: 'SAT 20 DEC · 7:00 PM',
     venueOrOffer: 'Radach Lodge, Tamale · Dress Code: White & Gold',
-    contactLine: 'RSVP: 054 025 3224',
+    contactLine: 'RSVP: 053 771 4873',
   },
   promo: {
     label: 'Business Promo',
@@ -87,7 +97,7 @@ const TEMPLATE_DEFAULTS: Record<
     headline: 'FRESH SOBOLO & CHIPS',
     dateLine: 'GH₵25 COMBO DEAL',
     venueOrOffer: 'Free delivery around Tamale Central · Order before 6 PM',
-    contactLine: 'Call / WhatsApp: 054 025 3224',
+    contactLine: 'Call / WhatsApp: 053 771 4873',
   },
   event: {
     label: 'Event / Programme',
@@ -95,7 +105,7 @@ const TEMPLATE_DEFAULTS: Record<
     headline: 'NORTHERN CREATIVE SUMMIT',
     dateLine: 'FRI 26 DEC · 9:00 AM',
     venueOrOffer: 'Jubilee Park Auditorium · Free Entry for Students',
-    contactLine: 'Info: 054 025 3224',
+    contactLine: 'Info: 053 771 4873',
   },
 };
 
@@ -132,9 +142,9 @@ export function FlyerPreviewerSection({
     <section id="flyer-previewer" className="py-12 sm:py-16">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="rounded-3xl bg-white dark:bg-[#1a1850] border border-[#d8d3f5] dark:border-[#2d2a6b] p-6 sm:p-8">
-          <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 items-center">
-            {/* Left Controls */}
-            <div>
+          <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-x-8 gap-y-6 items-start">
+            {/* Top-Left Controls: Heading, Template Switcher & Colour Mood */}
+            <div className="lg:col-start-1">
               <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ff3d81] mb-2">
                 Interactive layout previewer
               </p>
@@ -153,6 +163,7 @@ export function FlyerPreviewerSection({
                     <button
                       key={id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => applyTemplate(id)}
                       className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         selected
@@ -170,6 +181,7 @@ export function FlyerPreviewerSection({
                     <button
                       key={fmt}
                       type="button"
+                      aria-pressed={ratio === fmt}
                       onClick={() => setRatio(fmt)}
                       className={`min-h-[32px] px-3 rounded-full text-xs font-semibold tabular-nums transition-colors whitespace-nowrap cursor-pointer ${
                         ratio === fmt
@@ -183,7 +195,7 @@ export function FlyerPreviewerSection({
                 </div>
               </div>
 
-              {/* Colour mood selector */}
+              {/* Colour mood selector — placed directly above preview on mobile */}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mr-1">
                   Colour mood:
@@ -194,15 +206,16 @@ export function FlyerPreviewerSection({
                     <button
                       key={theme.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => setThemeId(theme.id)}
                       className={`inline-flex items-center gap-2 min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                         active
-                          ? 'border-[#ff3d81] bg-[#ff3d81]/10 text-[#14123a] dark:text-white'
-                          : 'border-[#d8d3f5] dark:border-[#2d2a6b] text-[#5b5880] dark:text-[#b3afdd]'
+                          ? 'bg-[#14123a] text-white border-[#14123a] dark:bg-[#ffb400] dark:text-[#14123a] dark:border-[#ffb400] shadow-xs'
+                          : 'bg-[#f4f1ff] dark:bg-[#0e0d28] border-[#d8d3f5] dark:border-[#2d2a6b] text-[#1c1a3d] dark:text-[#f1eeff] hover:border-[#ff3d81]'
                       }`}
                     >
                       <span
-                        className={`w-3 h-3 rounded-full ${theme.bgClass} border border-white/40 shrink-0`}
+                        className={`w-3.5 h-3.5 rounded-full ${theme.swatchClass} border border-white/60 shrink-0`}
                         aria-hidden="true"
                       />
                       <span>{theme.name}</span>
@@ -210,9 +223,80 @@ export function FlyerPreviewerSection({
                   );
                 })}
               </div>
+            </div>
 
-              {/* Form Fields */}
-              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Right Column (and immediately below Colour mood on mobile): Live Poster Canvas */}
+            <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-center flex flex-col items-center justify-center rounded-2xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] p-5 sm:p-7">
+              <div
+                className={`relative w-full max-w-[330px] ${
+                  ratio === '4:5' ? 'aspect-[4/5]' : 'aspect-square'
+                } ${activeTheme.bgClass} rounded-2xl p-6 sm:p-7 flex flex-col justify-between overflow-hidden shadow-2xl transition-all duration-200`}
+              >
+                {/* Decorative Graphic Corner Geometry */}
+                <svg
+                  viewBox="0 0 200 200"
+                  fill="none"
+                  aria-hidden="true"
+                  className="absolute -top-10 -right-10 w-44 h-44 opacity-25 pointer-events-none"
+                >
+                  <circle cx="120" cy="80" r="64" stroke={activeTheme.accentHex} strokeWidth="10" />
+                  <circle cx="120" cy="80" r="34" fill={activeTheme.highlightHex} />
+                </svg>
+
+                {/* Top Kicker */}
+                <div className="relative z-10 flex items-center justify-between gap-2 text-xs font-bold tracking-[0.14em] uppercase">
+                  <span className={activeTheme.accentClass}>
+                    {kicker || 'Smart Don Graphics'}
+                  </span>
+                  <span className="text-white/75 tabular-nums">{ratio}</span>
+                </div>
+
+                {/* Main Center Focal Copy */}
+                <div className="relative z-10 my-auto py-3">
+                  <h3
+                    className={`font-display text-2xl sm:text-3xl font-extrabold leading-[1.06] tracking-tight break-words [text-wrap:balance] ${activeTheme.textClass}`}
+                  >
+                    {headline || 'YOUR HEADLINE HERE'}
+                  </h3>
+
+                  {dateLine && (
+                    <div className="mt-4">
+                      <span
+                        className={`inline-block px-3.5 py-1.5 rounded-lg font-display text-xs sm:text-sm font-extrabold tracking-wide tabular-nums ${activeTheme.badgeBgClass}`}
+                      >
+                        {dateLine}
+                      </span>
+                    </div>
+                  )}
+
+                  {venueOrOffer && (
+                    <p
+                      className={`mt-4 text-xs sm:text-sm leading-relaxed break-words ${activeTheme.subTextClass}`}
+                    >
+                      {venueOrOffer}
+                    </p>
+                  )}
+                </div>
+
+                {/* Bottom Footer Strip */}
+                <div className="relative z-10 pt-3 border-t border-white/20 flex items-center justify-between gap-2 text-xs">
+                  <span className={`font-semibold truncate tabular-nums ${activeTheme.textClass}`}>
+                    {contactLine || '053 771 4873'}
+                  </span>
+                  <span className={`font-display font-bold shrink-0 ${activeTheme.accentClass}`}>
+                    SD Graphics
+                  </span>
+                </div>
+              </div>
+
+              <p className="mt-4 text-xs text-[#5b5880] dark:text-[#b3afdd] text-center">
+                Concept layout preview · {activeTheme.name} mood · Smart Don adds custom photography, lighting &amp; print finishing.
+              </p>
+            </div>
+
+            {/* Bottom-Left Controls: Text Fields & CTA Buttons */}
+            <div className="lg:col-start-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="preview-kicker"
@@ -325,78 +409,6 @@ export function FlyerPreviewerSection({
                   <span>Reset</span>
                 </button>
               </div>
-            </div>
-
-            {/* Right Live Poster Canvas */}
-            <div className="flex flex-col items-center justify-center rounded-2xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] p-5 sm:p-7">
-              <div
-                className={`relative w-full max-w-[330px] ${
-                  ratio === '4:5' ? 'aspect-[4/5]' : 'aspect-square'
-                } ${activeTheme.bgClass} rounded-2xl p-6 sm:p-7 flex flex-col justify-between overflow-hidden shadow-2xl transition-all duration-200`}
-              >
-                {/* Decorative Graphic Corner Geometry */}
-                <svg
-                  viewBox="0 0 200 200"
-                  fill="none"
-                  aria-hidden="true"
-                  className="absolute -top-10 -right-10 w-44 h-44 opacity-25 pointer-events-none"
-                >
-                  <circle cx="120" cy="80" r="64" stroke={activeTheme.accentHex} strokeWidth="10" />
-                  <circle cx="120" cy="80" r="34" fill={activeTheme.highlightHex} />
-                </svg>
-
-                {/* Top Kicker */}
-                <div className="relative z-10 flex items-center justify-between gap-2 text-xs font-bold tracking-[0.14em] uppercase">
-                  <span style={{ color: activeTheme.accentHex }}>
-                    {kicker || 'Smart Don Graphics'}
-                  </span>
-                  <span className="text-white/75 tabular-nums">{ratio}</span>
-                </div>
-
-                {/* Main Center Focal Copy */}
-                <div className="relative z-10 my-auto py-3">
-                  <h3
-                    className={`font-display text-2xl sm:text-3xl font-extrabold leading-[1.06] tracking-tight break-words [text-wrap:balance] ${activeTheme.textClass}`}
-                  >
-                    {headline || 'YOUR HEADLINE HERE'}
-                  </h3>
-
-                  {dateLine && (
-                    <div className="mt-4">
-                      <span
-                        className={`inline-block px-3.5 py-1.5 rounded-lg font-display text-xs sm:text-sm font-extrabold tracking-wide tabular-nums ${activeTheme.badgeBgClass}`}
-                      >
-                        {dateLine}
-                      </span>
-                    </div>
-                  )}
-
-                  {venueOrOffer && (
-                    <p
-                      className={`mt-4 text-xs sm:text-sm leading-relaxed break-words ${activeTheme.subTextClass}`}
-                    >
-                      {venueOrOffer}
-                    </p>
-                  )}
-                </div>
-
-                {/* Bottom Footer Strip */}
-                <div className="relative z-10 pt-3 border-t border-white/20 flex items-center justify-between gap-2 text-xs">
-                  <span className={`font-semibold truncate tabular-nums ${activeTheme.textClass}`}>
-                    {contactLine || '054 025 3224'}
-                  </span>
-                  <span
-                    className="font-display font-bold shrink-0"
-                    style={{ color: activeTheme.accentHex }}
-                  >
-                    SD Graphics
-                  </span>
-                </div>
-              </div>
-
-              <p className="mt-4 text-xs text-[#5b5880] dark:text-[#b3afdd] text-center">
-                Concept layout preview · Smart Don adds custom photography, lighting & print finishing.
-              </p>
             </div>
           </div>
         </div>

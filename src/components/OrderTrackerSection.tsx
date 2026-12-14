@@ -1,15 +1,20 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
+  Award,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Download,
   MessageCircle,
   PackageCheck,
   PenTool,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
   ThumbsUp,
+  UserCircle2,
 } from 'lucide-react';
 import { buildWhatsAppUrl } from '../data/siteData';
 import {
@@ -22,6 +27,24 @@ import {
 import { downloadBrandedReceiptCard } from '../utils/receiptGenerator';
 
 const MY_CODES_KEY = 'smartdon_my_tracking_codes_v1';
+const VIP_CODE_KEY = 'smartdon_vip_referral_v1';
+
+function getOrCreateVipCode(): string {
+  try {
+    const existing = localStorage.getItem(VIP_CODE_KEY);
+    if (existing && /^SDG-VIP-[A-Z0-9]{4}$/.test(existing)) return existing;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 4; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const created = `SDG-VIP-${suffix}`;
+    localStorage.setItem(VIP_CODE_KEY, created);
+    return created;
+  } catch {
+    return 'SDG-VIP-2026';
+  }
+}
 
 export const ORDER_STAGES: Array<{
   id: OrderStage;
@@ -55,7 +78,7 @@ export const ORDER_STAGES: Array<{
   },
 ];
 
-function loadRecentCodes(): string[] {
+export function loadRecentCodes(): string[] {
   try {
     const raw = localStorage.getItem(MY_CODES_KEY);
     if (!raw) return [];
@@ -80,10 +103,22 @@ export function rememberTrackingCode(code: string) {
   }
 }
 
+export function getStoredVipCode(): string {
+  return getOrCreateVipCode();
+}
+
 export function OrderTrackerSection({
   latestCode,
+  syncedCodes = [],
+  syncedVipCode = null,
+  clientDisplayName = null,
+  onOpenClientAccount,
 }: {
   latestCode?: string | null;
+  syncedCodes?: string[];
+  syncedVipCode?: string | null;
+  clientDisplayName?: string | null;
+  onOpenClientAccount?: () => void;
 }) {
   const [codeInput, setCodeInput] = useState('');
   const [recentCodes, setRecentCodes] = useState<string[]>(() => loadRecentCodes());
@@ -100,6 +135,30 @@ export function OrderTrackerSection({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [localVipCode] = useState<string>(() => getOrCreateVipCode());
+  const vipCode = syncedVipCode || localVipCode;
+  const [vipName, setVipName] = useState('');
+  const [vipCopied, setVipCopied] = useState(false);
+
+  useEffect(() => {
+    if (syncedCodes.length > 0) {
+      setRecentCodes((prev) => Array.from(new Set([...syncedCodes, ...prev])).slice(0, 8));
+    }
+  }, [syncedCodes]);
+
+  const handleCopyVipCode = async () => {
+    try {
+      await navigator.clipboard.writeText(vipCode);
+      setVipCopied(true);
+      setTimeout(() => setVipCopied(false), 2000);
+    } catch {
+      // Ignore clipboard error
+    }
+  };
+
+  const vipShareUrl = buildWhatsAppUrl(
+    `Hey! Check out Smart Don Graphics for crisp flyers, logos, and birthday designs in Tamale. Mention my VIP code ${vipCode}${vipName.trim() ? ` (from ${vipName.trim()})` : ''} when booking for priority 24-hr design!`,
+  );
 
   const runLookup = async (raw: string) => {
     const clean = sanitizeTrackingCode(raw);
@@ -225,6 +284,21 @@ export function OrderTrackerSection({
               <p className="mt-2.5 text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] max-w-[52ch]">
                 Enter your tracking code to check live progress, preview your watermarked draft proof, request edits, or download your receipt.
               </p>
+
+              {onOpenClientAccount && (
+                <button
+                  type="button"
+                  onClick={onOpenClientAccount}
+                  className="mt-3 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#3a36ff] dark:text-[#ffb400] hover:underline underline-offset-4 cursor-pointer"
+                >
+                  <UserCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {clientDisplayName
+                      ? `Signed in as ${clientDisplayName} · Manage synced orders`
+                      : 'Sign in or create client account to sync orders across phones'}
+                  </span>
+                </button>
+              )}
 
               <form onSubmit={handleSubmit} className="mt-5 flex flex-col sm:flex-row gap-2.5">
                 <input
@@ -571,6 +645,82 @@ export function OrderTrackerSection({
                   </a>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Don Club VIP Referral Pass */}
+          <div className="mt-8 pt-7 border-t border-[#d8d3f5] dark:border-[#2d2a6b]">
+            <div className="rounded-2xl bg-[#14123a] text-white p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6 items-center">
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] uppercase text-[#ffb400]">
+                  <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Don Club VIP Pass</span>
+                </p>
+                <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white mt-1">
+                  Refer a friend, earn 20% off or a free resize
+                </h3>
+                <p className="mt-2 text-sm text-[#cfcbff] max-w-[54ch] leading-relaxed">
+                  Share your personal studio code with business owners or celebrants. When they book with your code, you unlock a reward on your next design.
+                </p>
+
+                <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <input
+                    type="text"
+                    value={vipName}
+                    onChange={(e) => setVipName(e.target.value)}
+                    maxLength={40}
+                    placeholder="Your name (optional, for the invite)"
+                    aria-label="Your name for VIP invite"
+                    className="sm:w-64 min-h-[42px] px-3.5 rounded-xl bg-white/10 border border-white/20 text-sm text-white placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-[#ffb400]"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleCopyVipCode}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {vipCopied ? (
+                      <>
+                        <Check className="w-4 h-4 text-[#1faa59]" aria-hidden="true" />
+                        <span>Code copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" aria-hidden="true" />
+                        <span>Copy code</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={vipShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Share VIP invite</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-gradient-to-br from-[#231f6b] via-[#1a1752] to-[#3a36ff]/60 border border-[#ffb400]/45 p-5 flex flex-col justify-between gap-4">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#cfcbff]">
+                  <span>Smart Don Graphics · Member Pass</span>
+                  <span className="font-semibold text-[#ffb400]">Tamale Studio</span>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wider text-white/70">
+                    Your personal referral code
+                  </p>
+                  <p className="font-mono text-2xl sm:text-3xl font-extrabold tracking-widest text-[#ffb400] tabular-nums mt-1">
+                    {vipCode}
+                  </p>
+                </div>
+                <p className="text-xs text-[#dcd9ff]">
+                  {vipName.trim() ? `Issued to ${vipName.trim()} · ` : ''}Valid for flyers, logos, cards &amp; banners
+                </p>
+              </div>
             </div>
           </div>
         </div>

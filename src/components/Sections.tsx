@@ -10,6 +10,7 @@ interface SectionsProps {
   onToggleTheme: () => void;
   onStartBriefWithContext: (designType: string) => void;
   onOpenStudioManager: () => void;
+  onOpenClientAccount: () => void;
 }
 
 export function PerksBand() {
@@ -587,7 +588,8 @@ export function ContactAndFooter({
   theme,
   onToggleTheme,
   onOpenStudioManager,
-}: Pick<SectionsProps, 'theme' | 'onToggleTheme' | 'onOpenStudioManager'>) {
+  onOpenClientAccount,
+}: Pick<SectionsProps, 'theme' | 'onToggleTheme' | 'onOpenStudioManager' | 'onOpenClientAccount'>) {
   const currentYear = new Date().getFullYear();
 
   return (
@@ -710,6 +712,14 @@ export function ContactAndFooter({
             <a href="#track-order" className="text-white hover:text-[#ffb400] font-semibold">
               Track order
             </a>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={onOpenClientAccount}
+              className="text-white hover:text-[#ffb400] font-semibold cursor-pointer"
+            >
+              Client account
+            </button>
             <span aria-hidden="true">·</span>
             <button
               type="button"

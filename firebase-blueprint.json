@@ -147,6 +147,44 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "createdAt"]
+    },
+    "ClientProfile": {
+      "title": "ClientProfile",
+      "description": "Signed-in client profile storing synced saved styles, Brand DNA, VIP referral code, and order tracking codes.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "vipCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24,
+          "pattern": "^SDG-VIP-[A-Z0-9]+$"
+        },
+        "brandDna": { "type": "string", "maxLength": 300 },
+        "savedStyleIds": {
+          "type": "array",
+          "description": "Bounded list of saved portfolio item IDs (max 40)."
+        },
+        "trackingCodes": {
+          "type": "array",
+          "description": "Bounded list of client order tracking codes (max 20)."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "vipCode",
+        "savedStyleIds",
+        "trackingCodes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -177,6 +215,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Additional studio admin UIDs."
+    },
+    "/clientProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/ClientProfile" },
+      "description": "Owner-isolated client accounts syncing orders, VIP referral passes, Brand DNA, and saved styles."
     }
   }
 }

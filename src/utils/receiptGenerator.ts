@@ -89,7 +89,7 @@ export function buildReceiptSummaryText(input: ReceiptCardInput): string {
     `Payment Status: ${statusLabel} (${input.paymentMethod || 'MTN MoMo'})`,
     `Target Delivery: ${input.eta || 'Within 24 hours'}`,
     '',
-    `Pay via MTN MoMo: ${SITE.payments[0]?.number || '054 687 2869'} (${SITE.payments[0]?.accountName || 'Ali Sulemana'})`,
+    `Pay via ${SITE.payments[0]?.provider || 'MTN Mobile Money'}: ${SITE.payments[0]?.number || '0257201644'} (${SITE.payments[0]?.accountName || 'Ali Sulemana'})`,
   ].join('\n');
 }
 
@@ -142,7 +142,7 @@ export function downloadBrandedReceiptCard(input: ReceiptCardInput): void {
 
   ctx.fillStyle = '#cfcbff';
   ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Tamale, Ghana · WhatsApp +233 54 687 2869', 184, 184);
+  ctx.fillText(`Tamale, Ghana · WhatsApp ${SITE.whatsappFormatted}`, 184, 184);
 
   // Document type badge
   const isPaid = input.paymentStatus === 'paid';
@@ -235,10 +235,23 @@ export function downloadBrandedReceiptCard(input: ReceiptCardInput): void {
   ctx.font = '700 20px system-ui, -apple-system, sans-serif';
   ctx.fillText('Studio Payment Details', 96, 910);
 
+  const primaryPay = SITE.payments[0];
+  const secondaryPay = SITE.payments[1];
+  const payLine = [
+    primaryPay ? `${primaryPay.provider}: ${primaryPay.number}` : '',
+    secondaryPay ? `${secondaryPay.provider}: ${secondaryPay.number}` : '',
+  ]
+    .filter(Boolean)
+    .join('  ·  ');
+
   ctx.fillStyle = '#5b5880';
   ctx.font = '600 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText('MTN Mobile Money: 054 687 2869  ·  Access Bank: 1031000083651', 96, 944);
-  ctx.fillText('Account Name: Ali Sulemana  ·  Track live status at smartdon graphics page', 96, 976);
+  ctx.fillText(payLine, 96, 944);
+  ctx.fillText(
+    `Account Name: ${primaryPay?.accountName || 'Ali Sulemana'}  ·  Track live status on Smart Don Graphics`,
+    96,
+    976,
+  );
 
   const link = document.createElement('a');
   link.download = `SmartDon-${input.paymentStatus === 'unpaid' ? 'Quote' : 'Receipt'}-${input.trackingCode || 'Order'}.png`;

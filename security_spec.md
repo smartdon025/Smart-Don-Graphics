@@ -9,6 +9,7 @@
 4. **Pricing Items (`pricingItems/{priceId}`)**: Publicly readable rate card tiers; admin-only writes.
 5. **Promo Deals (`promoDeals/{dealId}`) & Studio Settings (`studioSettings/{settingId}`)**: Publicly readable promotional bundles and announcement bar config (`get`, `list`); strictly admin-only writes (`create`, `update`, `delete`).
 6. **Admins (`admins/{userId}`)**: Users cannot self-assign admin privileges. Only an existing verified Studio Admin can manage `admins`.
+7. **Client Profiles (`clientProfiles/{userId}`)**: Strictly owner-isolated PII (`email`, `displayName`, optional `photoUrl` validated with `isValidImageSource`, `vipCode`, `brandDna`, bounded `savedStyleIds <= 40`, bounded `trackingCodes <= 20`). Only the verified account owner (`request.auth.uid == userId && email_verified == true`) or verified Studio Admin may `get` or `delete`; `list` is strictly admin-only. `uid`, `email`, and `createdAt` are immutable after creation, and no privilege/role fields exist on `clientProfiles`.
 
 ## 2. Adversarial Payloads Tested ("Dirty Dozen+")
 1. Unauthenticated `list` or `get` on `inquiries` -> **DENIED**.
@@ -25,3 +26,6 @@
 12. `studioSettings` create/update with `targetHref: "javascript:alert(1)"` -> **DENIED** (must start with `#` or `/`).
 13. Portfolio or proof image URL exceeding 250KB or using `javascript:` scheme -> **DENIED**.
 14. Non-admin self-registration into `admins/{uid}` -> **DENIED**.
+15. Authenticated User A attempting `get`, `create`, or `update` on `clientProfiles/{userB}` -> **DENIED**.
+16. Client `list` query on `clientProfiles` -> **DENIED**.
+17. Client `update` on `clientProfiles/{uid}` attempting to spoof `email` or `uid` or append > 20 tracking codes -> **DENIED**.

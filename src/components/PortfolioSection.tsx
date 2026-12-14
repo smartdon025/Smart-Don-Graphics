@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Bookmark, Search, X } from 'lucide-react';
+import { Bookmark, MessageCircle, Search, X } from 'lucide-react';
 import {
   PortfolioCategory,
   PortfolioSample,
   SITE,
 } from '../data/siteData';
+import { PortfolioDensity } from '../utils/clientSettings';
 
 interface PortfolioSectionProps {
   samples: PortfolioSample[];
+  density?: PortfolioDensity;
+  showCardOrderButtons?: boolean;
   onSelectSample: (sample: PortfolioSample) => void;
+  onOrderSimilar: (sample: PortfolioSample) => void;
   savedIds: number[];
   onToggleSave: (id: number) => void;
   onOpenSavedModal: () => void;
@@ -16,7 +20,10 @@ interface PortfolioSectionProps {
 
 export function PortfolioSection({
   samples,
+  density = 'compact',
+  showCardOrderButtons = true,
   onSelectSample,
+  onOrderSimilar,
   savedIds,
   onToggleSave,
   onOpenSavedModal,
@@ -65,7 +72,7 @@ export function PortfolioSection({
               Recent work
             </h2>
             <p className="mt-2.5 text-base sm:text-lg text-[#5b5880] dark:text-[#b3afdd] max-w-[56ch]">
-              Tap any design to preview it full screen, bookmark favourites, or message Smart Don on WhatsApp.
+              Tap any design to preview it, send the flyer picture with your own details on WhatsApp, or bookmark favourites.
             </p>
           </div>
 
@@ -145,7 +152,15 @@ export function PortfolioSection({
 
         {/* Portfolio Grid / Masonry */}
         {filteredSamples.length > 0 ? (
-          <div className="columns-2 sm:columns-3 lg:columns-4 gap-3 sm:gap-4">
+          <div
+            className={
+              density === 'large'
+                ? 'columns-1 sm:columns-2 gap-4 sm:gap-5'
+                : density === 'balanced'
+                  ? 'columns-2 lg:columns-3 gap-3.5 sm:gap-4'
+                  : 'columns-2 sm:columns-3 lg:columns-4 gap-3 sm:gap-4'
+            }
+          >
             {filteredSamples.map((sample) => {
               const isSaved = savedIds.includes(sample.id);
               return (
@@ -165,10 +180,12 @@ export function PortfolioSection({
                         alt={`${sample.title} by Smart Don Graphics`}
                         loading="lazy"
                         referrerPolicy="no-referrer"
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
                         onError={() =>
                           setFailedIds((prev) => ({ ...prev, [sample.id]: true }))
                         }
-                        className="block w-full h-auto"
+                        className="block w-full h-auto select-none"
                       />
                     ) : (
                       <div className="aspect-[4/5] w-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-[#14123a] to-[#3a36ff] text-center">
@@ -184,10 +201,23 @@ export function PortfolioSection({
                         {sample.title}
                       </strong>
                       <span className="text-xs text-[#ffb400] mt-0.5">
-                        {sample.cat} · Tap to view
+                        {sample.cat} · Tap to view &amp; order
                       </span>
                     </span>
                   </button>
+
+                  {/* Compact 1-tap Order Similar on WhatsApp */}
+                  {showCardOrderButtons && (
+                    <button
+                      type="button"
+                      onClick={() => onOrderSimilar(sample)}
+                      aria-label={`Order design similar to ${sample.title} on WhatsApp`}
+                      className="absolute top-2 left-2 inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white text-[11px] font-semibold shadow-sm opacity-95 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-all whitespace-nowrap cursor-pointer"
+                    >
+                      <MessageCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Order similar</span>
+                    </button>
+                  )}
 
                   {/* Bookmark / Save style toggle */}
                   <button
@@ -195,14 +225,14 @@ export function PortfolioSection({
                     onClick={() => onToggleSave(sample.id)}
                     aria-pressed={isSaved}
                     aria-label={isSaved ? `Remove ${sample.title} from saved styles` : `Save ${sample.title} style`}
-                    className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 rounded-full backdrop-blur-sm transition-all cursor-pointer ${
+                    className={`absolute top-2 right-2 inline-flex items-center justify-center w-8 h-8 rounded-full backdrop-blur-sm transition-all cursor-pointer ${
                       isSaved
-                        ? 'bg-[#ff3d81] text-white opacity-100 shadow-md'
+                        ? 'bg-[#ff3d81] text-white opacity-100 shadow-sm'
                         : 'bg-[#14123a]/75 text-white opacity-95 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 hover:bg-[#ff3d81]'
                     }`}
                   >
                     <Bookmark
-                      className={`w-4 h-4 ${isSaved ? 'fill-white' : ''}`}
+                      className={`w-3.5 h-3.5 ${isSaved ? 'fill-white' : ''}`}
                       aria-hidden="true"
                     />
                   </button>

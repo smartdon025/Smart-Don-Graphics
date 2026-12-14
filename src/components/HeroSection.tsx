@@ -1,14 +1,21 @@
 import { useState } from 'react';
-import { MessageCircle, ArrowRight, FileText } from 'lucide-react';
+import { MessageCircle, ArrowRight, FileText, UserCircle2 } from 'lucide-react';
 import { HERO_STACK_SAMPLES, PortfolioSample, SITE, buildWhatsAppUrl } from '../data/siteData';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeroSectionProps {
   onSelectSample: (sample: PortfolioSample) => void;
   onOpenBrief: () => void;
+  onOpenClientAccount: () => void;
+  clientDisplayName?: string | null;
 }
 
-export function HeroSection({ onSelectSample, onOpenBrief }: HeroSectionProps) {
+export function HeroSection({
+  onSelectSample,
+  onOpenBrief,
+  onOpenClientAccount,
+  clientDisplayName,
+}: HeroSectionProps) {
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const whatsappUrl = buildWhatsAppUrl(SITE.messages.general);
 
@@ -60,6 +67,15 @@ export function HeroSection({ onSelectSample, onOpenBrief }: HeroSectionProps) {
               >
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Build a design brief</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenClientAccount}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#e6e3ff] hover:text-[#ffb400] underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <UserCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{clientDisplayName ? `Account · ${clientDisplayName}` : 'Client account'}</span>
               </button>
 
               <PWAInstallButton variant="hero" />
