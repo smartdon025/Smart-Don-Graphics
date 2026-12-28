@@ -55,12 +55,13 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'type', 'phone', 'status', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
           'name', 'type', 'occasion', 'text', 'style', 'assets',
-          'size', 'deadline', 'phone', 'status', 'notes', 'trackingCode',
+          'size', 'deadline', 'phone', 'clientPhotoUrl', 'status', 'notes', 'trackingCode',
           'createdAt', 'updatedAt'
         ]) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.type is string && data.type.size() >= 1 && data.type.size() <= 120 &&
         data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 60 &&
+        (!('clientPhotoUrl' in data) || data.clientPhotoUrl == '' || isValidImageSource(data.clientPhotoUrl)) &&
         isOptString(data, 'occasion', 300) &&
         isOptString(data, 'text', 1000) &&
         isOptString(data, 'style', 300) &&
@@ -79,12 +80,37 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidProofPinsField(data) {
+      return !('proofPins' in data) || (
+        data.proofPins is list &&
+        data.proofPins.size() <= 8 &&
+        (
+          data.proofPins.size() == 0 ||
+          (
+            data.proofPins[0] is map &&
+            data.proofPins[0].keys().hasAll(['id', 'x', 'y', 'note']) &&
+            data.proofPins[0].keys().hasOnly(['id', 'x', 'y', 'note']) &&
+            data.proofPins[0].id is int &&
+            data.proofPins[0].id >= 1 &&
+            data.proofPins[0].id <= 20 &&
+            (data.proofPins[0].x is int || data.proofPins[0].x is float) &&
+            data.proofPins[0].x >= 0 && data.proofPins[0].x <= 100 &&
+            (data.proofPins[0].y is int || data.proofPins[0].y is float) &&
+            data.proofPins[0].y >= 0 && data.proofPins[0].y <= 100 &&
+            data.proofPins[0].note is string &&
+            data.proofPins[0].note.size() >= 1 &&
+            data.proofPins[0].note.size() <= 160
+          )
+        )
+      );
+    }
+
     function isValidOrderTrack(data, pathCode) {
       return data.keys().hasAll(['trackingCode', 'firstName', 'designType', 'stage', 'updatedAt']) &&
         data.keys().hasOnly([
           'trackingCode', 'firstName', 'designType', 'stage', 'statusNote', 'eta',
-          'proofImageUrl', 'proofStatus', 'clientFeedback', 'revisionsUsed',
-          'receiptAmount', 'paymentStatus', 'paymentMethod', 'updatedAt'
+          'proofImageUrl', 'finalFileUrl', 'proofStatus', 'clientFeedback', 'proofPins', 'revisionsUsed',
+          'receiptAmount', 'paymentStatus', 'paymentMethod', 'paymentRef', 'updatedAt'
         ]) &&
         data.trackingCode is string &&
         data.trackingCode == pathCode &&
@@ -97,12 +123,15 @@ service cloud.firestore {
         isOptString(data, 'statusNote', 240) &&
         isOptString(data, 'eta', 80) &&
         (!('proofImageUrl' in data) || data.proofImageUrl == '' || isValidImageSource(data.proofImageUrl)) &&
+        (!('finalFileUrl' in data) || data.finalFileUrl == '' || isValidImageSource(data.finalFileUrl)) &&
         (!('proofStatus' in data) || data.proofStatus in ['none', 'pending_review', 'revision_requested', 'approved']) &&
         isOptString(data, 'clientFeedback', 400) &&
+        isValidProofPinsField(data) &&
         (!('revisionsUsed' in data) || (data.revisionsUsed is int && data.revisionsUsed >= 0 && data.revisionsUsed <= 2)) &&
         isOptString(data, 'receiptAmount', 40) &&
         (!('paymentStatus' in data) || data.paymentStatus in ['unpaid', 'deposit_paid', 'paid']) &&
         isOptString(data, 'paymentMethod', 60) &&
+        isOptString(data, 'paymentRef', 120) &&
         data.updatedAt is timestamp;
     }
 
@@ -116,12 +145,13 @@ service cloud.firestore {
         incoming().trackingCode == existing().trackingCode &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'proofStatus', 'clientFeedback', 'revisionsUsed', 'stage', 'updatedAt'
+          'proofStatus', 'clientFeedback', 'proofPins', 'revisionsUsed', 'stage', 'updatedAt'
         ]) &&
         (
           (
             incoming().proofStatus == 'approved' &&
             incoming().stage == 'ready' &&
+            (!('proofPins' in incoming()) || incoming().proofPins.size() == 0 || (('proofPins' in existing()) && incoming().proofPins == existing().proofPins)) &&
             ((!('revisionsUsed' in incoming()) && !('revisionsUsed' in existing())) || incoming().revisionsUsed == currRev)
           ) ||
           (
@@ -138,11 +168,46 @@ service cloud.firestore {
         );
     }
 
+    function isValidClientPaymentClaim() {
+      return (!('paymentStatus' in existing()) || existing().paymentStatus != 'paid') &&
+        incoming().trackingCode == existing().trackingCode &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentRef', 'updatedAt']) &&
+        ('paymentRef' in incoming()) &&
+        incoming().paymentRef is string &&
+        incoming().paymentRef.size() >= 3 &&
+        incoming().paymentRef.size() <= 120;
+    }
+
     function isValidPortfolioItem(data) {
       return data.keys().hasAll(['title', 'cat', 'imageUrl', 'hidden', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['title', 'cat', 'imageUrl', 'hidden', 'createdAt', 'updatedAt']) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-        data.cat in ['Birthday', 'Food & drinks', 'Product promos', 'Brand & print', 'Events', 'Logos'] &&
+        data.cat in [
+          'Birthday',
+          'Food & drinks',
+          'Product promos',
+          'Brand & print',
+          'Events',
+          'Logos',
+          'Business ads & digital flyers',
+          'Church & school logos',
+          'Call cards (One sided)',
+          'Call cards (Two sided)',
+          'Invitation cards',
+          'Certificates',
+          'Citations',
+          'Music covers',
+          'Cloth / fabric designs',
+          'Document editing',
+          'Picture editing',
+          'Envelope designs',
+          'Label designs',
+          'YouTube thumbnails',
+          'Reel covers',
+          'Banners',
+          'Brochures'
+        ] &&
         isValidImageSource(data.imageUrl) &&
         data.hidden is bool &&
         data.createdAt is timestamp &&
@@ -173,6 +238,38 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPromoCode(data, pathCode) {
+      return data.keys().hasAll([
+          'code', 'discountType', 'discountValue', 'label', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'discountType', 'discountValue', 'label', 'expiresAtDate', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.code is string &&
+        data.code == pathCode &&
+        data.code.size() >= 3 &&
+        data.code.size() <= 24 &&
+        data.code.matches('^[A-Z0-9\\-]+$') &&
+        data.discountType in ['percent', 'flat'] &&
+        (data.discountValue is int || data.discountValue is float) &&
+        data.discountValue > 0 &&
+        (
+          (data.discountType == 'percent' && data.discountValue <= 80) ||
+          (data.discountType == 'flat' && data.discountValue <= 500)
+        ) &&
+        data.label is string &&
+        data.label.size() >= 1 &&
+        data.label.size() <= 80 &&
+        (!('expiresAtDate' in data) || (
+          data.expiresAtDate is string &&
+          data.expiresAtDate.size() <= 10 &&
+          (data.expiresAtDate == '' || data.expiresAtDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        )) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidPromoBannerSetting(data) {
       return data.keys().hasAll(['enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt']) &&
         data.keys().hasOnly(['enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt']) &&
@@ -181,6 +278,73 @@ service cloud.firestore {
         data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 40 &&
         data.targetHref is string && data.targetHref.size() >= 1 && data.targetHref.size() <= 80 &&
         (data.targetHref[0:1] == '#' || data.targetHref[0:1] == '/') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAvailabilitySetting(data) {
+      return data.keys().hasAll(['mode', 'message', 'updatedAt']) &&
+        data.keys().hasOnly(['mode', 'message', 'updatedAt']) &&
+        data.mode in ['open_rush', 'standard_24h', 'busy', 'closed'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 140 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaystackSetting(data) {
+      return data.keys().hasAll(['enabled', 'checkoutUrl', 'label', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'enabled', 'checkoutUrl', 'label',
+          'feeEnabled', 'feeType', 'feeValue', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        data.checkoutUrl is string &&
+        data.checkoutUrl.size() <= 240 &&
+        (data.checkoutUrl == '' || data.checkoutUrl.matches('^https://(www\\.)?(paystack\\.com|paystack\\.shop)/[a-zA-Z0-9_./?=&\\-]+$')) &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+        (!('feeEnabled' in data) || data.feeEnabled is bool) &&
+        (!('feeType' in data) || data.feeType in ['percent', 'flat']) &&
+        (!('feeValue' in data) || ((data.feeValue is int || data.feeValue is float) && data.feeValue >= 0 && data.feeValue <= 50)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSmsSetting(data) {
+      return data.keys().hasAll(['enabled', 'ownerPhone', 'customTemplate', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'ownerPhone', 'customTemplate', 'updatedAt']) &&
+        data.enabled is bool &&
+        data.ownerPhone is string && data.ownerPhone.size() >= 5 && data.ownerPhone.size() <= 40 &&
+        data.customTemplate is string && data.customTemplate.size() >= 1 && data.customTemplate.size() <= 240 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfileSetting(data) {
+      return data.keys().hasAll(['photoUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['photoUrl', 'headline', 'bio', 'updatedAt']) &&
+        isValidImageSource(data.photoUrl) &&
+        isOptString(data, 'headline', 120) &&
+        isOptString(data, 'bio', 600) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInternationalSetting(data) {
+      return data.keys().hasAll([
+          'usdPerGhs', 'eurPerGhs', 'gbpPerGhs', 'autoDetectCurrency', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'usdPerGhs', 'eurPerGhs', 'gbpPerGhs', 'autoDetectCurrency',
+          'backupMethodsTitle', 'backupMethodsNote',
+          'wiseEmail', 'remitlyName', 'bankDetails', 'updatedAt'
+        ]) &&
+        (data.usdPerGhs is int || data.usdPerGhs is float) &&
+        data.usdPerGhs > 0 && data.usdPerGhs <= 1000 &&
+        (data.eurPerGhs is int || data.eurPerGhs is float) &&
+        data.eurPerGhs > 0 && data.eurPerGhs <= 1000 &&
+        (data.gbpPerGhs is int || data.gbpPerGhs is float) &&
+        data.gbpPerGhs > 0 && data.gbpPerGhs <= 1000 &&
+        data.autoDetectCurrency is bool &&
+        isOptString(data, 'backupMethodsTitle', 80) &&
+        isOptString(data, 'backupMethodsNote', 600) &&
+        isOptString(data, 'wiseEmail', 120) &&
+        isOptString(data, 'remitlyName', 120) &&
+        isOptString(data, 'bankDetails', 300) &&
         data.updatedAt is timestamp;
     }
 
@@ -221,6 +385,54 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidClientReview(data, pathCode) {
+      return data.keys().hasAll([
+          'trackingCode', 'clientName', 'designType', 'rating',
+          'comment', 'approved', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'trackingCode', 'clientName', 'designType', 'rating',
+          'comment', 'approved', 'createdAt', 'updatedAt'
+        ]) &&
+        data.trackingCode is string &&
+        data.trackingCode == pathCode &&
+        data.trackingCode.size() >= 4 &&
+        data.trackingCode.size() <= 32 &&
+        data.trackingCode.matches('^[A-Z0-9\\-]+$') &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 60 &&
+        data.designType is string && data.designType.size() >= 1 && data.designType.size() <= 120 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 300 &&
+        data.approved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteVisit(data) {
+      return data.keys().hasAll([
+          'dateKey', 'visitorKey', 'device', 'source', 'entryPath', 'isPwa', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dateKey', 'visitorKey', 'device', 'source', 'entryPath', 'isPwa', 'createdAt'
+        ]) &&
+        data.dateKey is string &&
+        data.dateKey.size() == 10 &&
+        data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.visitorKey is string &&
+        data.visitorKey.size() >= 4 &&
+        data.visitorKey.size() <= 40 &&
+        data.visitorKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.device in ['mobile', 'tablet', 'desktop'] &&
+        data.source is string &&
+        data.source.size() >= 1 &&
+        data.source.size() <= 80 &&
+        data.entryPath is string &&
+        data.entryPath.size() >= 1 &&
+        data.entryPath.size() <= 80 &&
+        data.isPwa is bool &&
+        data.createdAt is timestamp;
+    }
+
     match /inquiries/{inquiryId} {
       allow get: if isAdmin() && isValidId(inquiryId);
       allow list: if isAdmin();
@@ -247,9 +459,12 @@ service cloud.firestore {
         (isAdmin() || (
           incoming().stage == 'received' &&
           (!('proofImageUrl' in incoming()) || incoming().proofImageUrl == '') &&
+          (!('finalFileUrl' in incoming()) || incoming().finalFileUrl == '') &&
           (!('proofStatus' in incoming()) || incoming().proofStatus == 'none') &&
+          (!('proofPins' in incoming()) || incoming().proofPins.size() == 0) &&
           (!('revisionsUsed' in incoming()) || incoming().revisionsUsed == 0) &&
-          (!('paymentStatus' in incoming()) || incoming().paymentStatus == 'unpaid')
+          (!('paymentStatus' in incoming()) || incoming().paymentStatus == 'unpaid') &&
+          (!('paymentRef' in incoming()) || incoming().paymentRef == '')
         )) &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(trackingCode) &&
@@ -261,11 +476,12 @@ service cloud.firestore {
             incoming().updatedAt == request.time &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'firstName', 'designType', 'stage', 'statusNote', 'eta',
-              'proofImageUrl', 'proofStatus', 'clientFeedback', 'revisionsUsed',
-              'receiptAmount', 'paymentStatus', 'paymentMethod', 'updatedAt'
+              'proofImageUrl', 'finalFileUrl', 'proofStatus', 'clientFeedback', 'proofPins', 'revisionsUsed',
+              'receiptAmount', 'paymentStatus', 'paymentMethod', 'paymentRef', 'updatedAt'
             ])
           ) ||
-          isValidClientProofAction()
+          isValidClientProofAction() ||
+          isValidClientPaymentClaim()
         );
       allow delete: if isAdmin() && isValidId(trackingCode);
     }
@@ -319,20 +535,88 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(dealId);
     }
 
+    match /promoCodes/{codeId} {
+      allow get: if isValidId(codeId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(codeId) &&
+        isValidPromoCode(incoming(), codeId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(codeId) &&
+        isValidPromoCode(incoming(), codeId) &&
+        incoming().code == existing().code &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'discountType', 'discountValue', 'label', 'expiresAtDate', 'active', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
     match /studioSettings/{settingId} {
       allow get: if isValidId(settingId);
       allow list: if true;
       allow create: if isAdmin() &&
-        settingId == 'promoBanner' &&
-        isValidPromoBannerSetting(incoming()) &&
+        (
+          (settingId == 'promoBanner' && isValidPromoBannerSetting(incoming())) ||
+          (settingId == 'availability' && isValidAvailabilitySetting(incoming())) ||
+          (settingId == 'paystack' && isValidPaystackSetting(incoming())) ||
+          (settingId == 'sms' && isValidSmsSetting(incoming())) ||
+          (settingId == 'profile' && isValidProfileSetting(incoming())) ||
+          (settingId == 'international' && isValidInternationalSetting(incoming()))
+        ) &&
         incoming().updatedAt == request.time;
       allow update: if isAdmin() &&
-        settingId == 'promoBanner' &&
-        isValidPromoBannerSetting(incoming()) &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt'
-        ]);
+        (
+          (
+            settingId == 'promoBanner' &&
+            isValidPromoBannerSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'headline', 'ctaLabel', 'targetHref', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'availability' &&
+            isValidAvailabilitySetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mode', 'message', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'paystack' &&
+            isValidPaystackSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'checkoutUrl', 'label',
+              'feeEnabled', 'feeType', 'feeValue', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'sms' &&
+            isValidSmsSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'enabled', 'ownerPhone', 'customTemplate', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'profile' &&
+            isValidProfileSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'photoUrl', 'headline', 'bio', 'updatedAt'
+            ])
+          ) ||
+          (
+            settingId == 'international' &&
+            isValidInternationalSetting(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'usdPerGhs', 'eurPerGhs', 'gbpPerGhs', 'autoDetectCurrency',
+              'backupMethodsTitle', 'backupMethodsNote',
+              'wiseEmail', 'remitlyName', 'bankDetails', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if isAdmin() && isValidId(settingId);
     }
 
@@ -386,6 +670,51 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(userId) && (isAdmin() || (isVerifiedEmail() && request.auth.uid == userId));
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (resource.data.approved == true || isAdmin());
+      allow list: if resource.data.approved == true || isAdmin();
+      allow create: if isValidId(reviewId) &&
+        isValidClientReview(incoming(), reviewId) &&
+        incoming().approved == false &&
+        exists(/databases/$(database)/documents/orderTracks/$(reviewId)) &&
+        get(/databases/$(database)/documents/orderTracks/$(reviewId)).data.trackingCode == reviewId &&
+        (
+          get(/databases/$(database)/documents/orderTracks/$(reviewId)).data.proofStatus == 'approved' ||
+          get(/databases/$(database)/documents/orderTracks/$(reviewId)).data.stage == 'ready'
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(reviewId) &&
+        isValidClientReview(incoming(), reviewId) &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            ('trackingCode' in existing()) &&
+            ('createdAt' in existing()) &&
+            existing().createdAt is timestamp &&
+            incoming().trackingCode == existing().trackingCode &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['approved', 'updatedAt'])
+          ) ||
+          incoming().diff(existing()).addedKeys().hasOnly([
+            'trackingCode', 'clientName', 'designType', 'rating',
+            'comment', 'approved', 'createdAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    match /siteVisits/{visitId} {
+      allow get: if isAdmin() && isValidId(visitId);
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId) &&
+        isValidSiteVisit(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(visitId);
     }
   }
 }

@@ -1,37 +1,45 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, Moon, Sun, MessageCircle, UserCircle2, Settings } from 'lucide-react';
+import { Menu, X, Moon, Sun, MessageCircle, UserCircle2, Settings, Globe, QrCode } from 'lucide-react';
 import { SITE, buildWhatsAppUrl } from '../data/siteData';
+import { AppLang, COPY } from '../utils/i18n';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   theme: 'light' | 'dark';
+  lang?: AppLang;
+  onChangeLang?: (next: AppLang) => void;
   onToggleTheme: () => void;
   onOpenBrief: () => void;
   onOpenClientAccount: () => void;
   onOpenSettings: () => void;
+  onOpenShareQr?: () => void;
   clientDisplayName?: string | null;
   clientPhotoUrl?: string | null;
 }
 
-const NAV_LINKS = [
-  { label: 'Portfolio', href: '#work' },
-  { label: 'About', href: '#about' },
-  { label: 'Services', href: '#services' },
-  { label: 'Pricing', href: '#pricing' },
-  { label: 'Contact', href: '#contact' },
-];
-
 export function Navbar({
   theme,
+  lang = 'en',
+  onChangeLang,
   onToggleTheme,
   onOpenBrief,
   onOpenClientAccount,
   onOpenSettings,
+  onOpenShareQr,
   clientDisplayName,
   clientPhotoUrl,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const labels = COPY[lang];
+
+  const NAV_LINKS = [
+    { label: labels.navPortfolio, href: '#work' },
+    { label: labels.navAbout, href: '#about' },
+    { label: labels.navServices, href: '#services' },
+    { label: labels.navPricing, href: '#pricing' },
+    { label: labels.navContact, href: '#contact' },
+  ];
 
   useEffect(() => {
     setAvatarError(false);
@@ -41,18 +49,18 @@ export function Navbar({
   const whatsappUrl = buildWhatsAppUrl(SITE.messages.general);
 
   return (
-    <header className="sticky top-0 z-40 bg-[#14123a]/95 backdrop-blur-md text-white border-b border-white/10">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-[#14123a]/95 backdrop-blur-md text-white border-b border-white/10 pt-[env(safe-area-inset-top,0px)]">
+      <div className="max-w-[1200px] mx-auto pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Single-line transparent vector logo lockup */}
         <a
           href="#top"
           aria-label="Smart Don Graphics, home"
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3d81] rounded-lg"
+          className="inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3d81] rounded-lg"
         >
           <svg
             viewBox="0 0 48 44"
             fill="none"
-            className="w-9 h-8 shrink-0"
+            className="w-8 h-7 sm:w-9 sm:h-8 shrink-0"
             aria-hidden="true"
           >
             <path
@@ -65,13 +73,13 @@ export function Navbar({
             <circle cx="25" cy="25" r="8.5" stroke="#FFB400" strokeWidth="3.2" />
             <circle cx="25" cy="25" r="4" fill="#FF3D81" />
           </svg>
-          <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white">
+          <span className="font-display text-base sm:text-xl font-extrabold tracking-tight text-white">
             SD <span className="text-[#ffb400]">Graphics</span>
           </span>
         </a>
 
         {/* Zone 2: Concise single-line navigation links */}
-        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7">
+        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
           {NAV_LINKS.map((item) => (
             <a
               key={item.href}
@@ -83,8 +91,21 @@ export function Navbar({
           ))}
         </nav>
 
-        {/* Zone 3: Primary action + Top-right Profile Avatar + mobile drawer button */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Primary action + Language + Profile Avatar + Settings (desktop) + mobile drawer button */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onChangeLang && (
+            <button
+              type="button"
+              onClick={() => onChangeLang(lang === 'en' ? 'fr' : 'en')}
+              aria-label={lang === 'en' ? 'Switch language to French' : 'Switch language to English'}
+              title={lang === 'en' ? 'Passer en Français' : 'Switch to English'}
+              className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 hover:border-[#ffb400] text-[11px] sm:text-xs font-bold text-[#ffb400] transition-colors shrink-0 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{lang === 'en' ? 'EN' : 'FR'}</span>
+            </button>
+          )}
+
           <a
             href={whatsappUrl}
             target="_blank"
@@ -92,7 +113,7 @@ export function Navbar({
             className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white text-sm font-semibold transition-colors duration-150 whitespace-nowrap shrink-0"
           >
             <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>WhatsApp us</span>
+            <span>{labels.navWhatsapp}</span>
           </a>
 
           <button
@@ -103,7 +124,7 @@ export function Navbar({
                 ? `${clientDisplayName} account & profile picture`
                 : 'Open client account & add profile picture'
             }
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border-2 border-[#ffb400]/80 hover:border-[#ff3d81] bg-white/10 text-white transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden border-2 border-[#ffb400]/80 hover:border-[#ff3d81] bg-white/10 text-white transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
           >
             {clientPhotoUrl && !avatarError ? (
               <img
@@ -127,7 +148,7 @@ export function Navbar({
             onClick={onOpenSettings}
             aria-label="Open app settings"
             title="App settings"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 hover:border-[#ffb400] text-[#e6e3ff] hover:text-[#ffb400] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
+            className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 hover:border-[#ffb400] text-[#e6e3ff] hover:text-[#ffb400] transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb400]"
           >
             <Settings className="w-4.5 h-4.5" aria-hidden="true" />
           </button>
@@ -138,7 +159,7 @@ export function Navbar({
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="md:hidden inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors shrink-0 cursor-pointer"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -149,7 +170,7 @@ export function Navbar({
       {mobileOpen && (
         <div
           id="mobile-nav-drawer"
-          className="md:hidden bg-[#14123a] border-t border-white/10 px-4 py-4 space-y-2"
+          className="md:hidden bg-[#14123a] border-t border-white/10 max-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] space-y-2"
         >
           <div className="grid grid-cols-2 gap-2">
             {NAV_LINKS.map((item) => (
@@ -167,14 +188,14 @@ export function Navbar({
               onClick={() => setMobileOpen(false)}
               className="flex items-center min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-white transition-colors"
             >
-              How it works
+              {labels.navHowItWorks}
             </a>
             <a
               href="#track-order"
               onClick={() => setMobileOpen(false)}
               className="flex items-center min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-white transition-colors"
             >
-              Track order
+              {labels.navTrackOrder}
             </a>
             <button
               type="button"
@@ -184,7 +205,11 @@ export function Navbar({
               }}
               className="flex items-center min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-[#ffb400] transition-colors text-left cursor-pointer"
             >
-              {clientDisplayName ? `Account (${clientDisplayName})` : 'Client account'}
+              {clientDisplayName
+                ? `${lang === 'fr' ? 'Compte' : 'Account'} (${clientDisplayName})`
+                : lang === 'fr'
+                  ? 'Compte client'
+                  : 'Client account'}
             </button>
             <button
               type="button"
@@ -195,8 +220,21 @@ export function Navbar({
               className="flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-white transition-colors text-left cursor-pointer"
             >
               <Settings className="w-4 h-4 text-[#ffb400]" aria-hidden="true" />
-              <span>App settings</span>
+              <span>{lang === 'fr' ? 'Paramètres' : 'App settings'}</span>
             </button>
+            {onOpenShareQr && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onOpenShareQr();
+                }}
+                className="col-span-2 flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-[#ffb400] transition-colors cursor-pointer"
+              >
+                <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{lang === 'fr' ? 'Partager le code QR du studio' : 'Share Studio QR Code'}</span>
+              </button>
+            )}
           </div>
 
           <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
@@ -208,7 +246,7 @@ export function Navbar({
               className="flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white text-sm font-semibold transition-colors"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              <span>Start on WhatsApp</span>
+              <span>{labels.heroCtaWhatsapp}</span>
             </a>
 
             <div className="flex items-center gap-2">
@@ -220,7 +258,7 @@ export function Navbar({
                 }}
                 className="flex-1 min-h-[44px] px-4 rounded-full border border-white/25 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
               >
-                Build a design brief
+                {labels.heroCtaBrief}
               </button>
               <button
                 type="button"

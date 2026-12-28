@@ -24,12 +24,14 @@ import {
   downloadStudioVCard,
 } from '../utils/clientSettings';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AppLang } from '../utils/i18n';
 
 interface ClientSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  lang?: AppLang;
   settings: ClientAppSettings;
   onUpdateSettings: (patch: Partial<ClientAppSettings>) => void;
   onResetSettings: () => void;
@@ -112,6 +114,7 @@ export function ClientSettingsModal({
   onClose,
   theme,
   onToggleTheme,
+  lang = 'en',
   settings,
   onUpdateSettings,
   onResetSettings,
@@ -119,6 +122,7 @@ export function ClientSettingsModal({
   onClearSavedStyles,
   onOpenClientAccount,
 }: ClientSettingsModalProps) {
+  const isFr = lang === 'fr';
   const [vcardSaved, setVcardSaved] = useState(false);
 
   useEffect(() => {
@@ -154,7 +158,7 @@ export function ClientSettingsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] px-0 pb-0 sm:p-4 overscroll-contain"
     >
       <div className="w-full sm:max-w-xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1a1850] text-[#1c1a3d] dark:text-[#f1eeff] border border-[#d8d3f5] dark:border-[#2d2a6b] shadow-2xl overflow-hidden">
         {/* Header */}
@@ -165,10 +169,12 @@ export function ClientSettingsModal({
             </span>
             <div className="min-w-0">
               <h3 className="font-display text-lg font-extrabold truncate leading-tight">
-                App settings
+                {isFr ? 'Paramètres' : 'App settings'}
               </h3>
               <p className="text-xs text-[#cfcbff] truncate mt-0.5">
-                Customize display, previews &amp; your WhatsApp request defaults
+                {isFr
+                  ? 'Affichage, aperçus et préférences WhatsApp'
+                  : 'Customize display, previews & your WhatsApp request defaults'}
               </p>
             </div>
           </div>
@@ -176,7 +182,7 @@ export function ClientSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label={isFr ? 'Fermer les paramètres' : 'Close settings'}
             className="inline-flex items-center justify-center min-w-[42px] min-h-[42px] rounded-full hover:bg-white/10 text-white shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -184,7 +190,7 @@ export function ClientSettingsModal({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain pt-5 px-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-6 space-y-6">
           {/* Section 1: Display & Comfort */}
           <section className="space-y-1">
             <h4 className="font-display text-xs font-extrabold uppercase tracking-[0.12em] text-[#ff3d81] mb-2 flex items-center gap-2">
@@ -193,7 +199,7 @@ export function ClientSettingsModal({
               ) : (
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
               )}
-              <span>Display &amp; comfort</span>
+              <span>{isFr ? 'Affichage & confort' : 'Display & comfort'}</span>
             </h4>
 
             <div className="divide-y divide-[#e8e5f9] dark:divide-[#2d2a6b]">
@@ -201,10 +207,10 @@ export function ClientSettingsModal({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-2.5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#14123a] dark:text-white leading-snug">
-                    Colour theme
+                    {isFr ? 'Thème visuel' : 'Colour theme'}
                   </p>
                   <p className="text-xs text-[#5b5880] dark:text-[#b3afdd] mt-0.5">
-                    Switch between light and dark mode
+                    {isFr ? 'Basculer entre le mode clair et sombre' : 'Switch between light and dark mode'}
                   </p>
                 </div>
                 <div className="inline-flex items-center self-start sm:self-center p-1 rounded-xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] shrink-0">
@@ -221,7 +227,7 @@ export function ClientSettingsModal({
                     }`}
                   >
                     <Sun className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Light</span>
+                    <span>{isFr ? 'Clair' : 'Light'}</span>
                   </button>
                   <button
                     type="button"
@@ -236,7 +242,7 @@ export function ClientSettingsModal({
                     }`}
                   >
                     <Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Dark</span>
+                    <span>{isFr ? 'Sombre' : 'Dark'}</span>
                   </button>
                 </div>
               </div>
@@ -245,10 +251,10 @@ export function ClientSettingsModal({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-2.5">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[#14123a] dark:text-white leading-snug">
-                    Text size
+                    {isFr ? 'Taille du texte' : 'Text size'}
                   </p>
                   <p className="text-xs text-[#5b5880] dark:text-[#b3afdd] mt-0.5">
-                    Increase text scale for easier reading
+                    {isFr ? 'Agrandir le texte pour plus de confort' : 'Increase text scale for easier reading'}
                   </p>
                 </div>
                 <div className="inline-flex items-center self-start sm:self-center p-1 rounded-xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] shrink-0">
@@ -283,8 +289,8 @@ export function ClientSettingsModal({
               <SettingSwitch
                 checked={settings.reduceMotion}
                 onChange={(next) => onUpdateSettings({ reduceMotion: next })}
-                label="Reduce animations"
-                description="Keep page transitions gentle and calm"
+                label={isFr ? 'Réduire les animations' : 'Reduce animations'}
+                description={isFr ? 'Transitions plus douces et calmes' : 'Keep page transitions gentle and calm'}
               />
             </div>
           </section>
@@ -293,12 +299,12 @@ export function ClientSettingsModal({
           <section className="space-y-4 pt-5 border-t border-[#e8e5f9] dark:border-[#2d2a6b]">
             <h4 className="font-display text-xs font-extrabold uppercase tracking-[0.12em] text-[#3a36ff] dark:text-[#ffb400] flex items-center gap-2">
               <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Portfolio &amp; preview gallery</span>
+              <span>{isFr ? 'Portfolio & galerie' : 'Portfolio & preview gallery'}</span>
             </h4>
 
             <div>
               <p className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-2">
-                Grid density (desktop &amp; tablet)
+                {isFr ? 'Densité de la grille (ordinateur & tablette)' : 'Grid density (desktop & tablet)'}
               </p>
               <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b]">
                 {DENSITY_OPTIONS.map((opt) => {
@@ -324,7 +330,7 @@ export function ClientSettingsModal({
 
             <div>
               <p className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-2">
-                Default frame when opening any design
+                {isFr ? 'Cadre par défaut à l’ouverture' : 'Default frame when opening any design'}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {MOCKUP_OPTIONS.map((opt) => {
@@ -352,8 +358,8 @@ export function ClientSettingsModal({
               <SettingSwitch
                 checked={settings.showCardOrderButtons}
                 onChange={(next) => onUpdateSettings({ showCardOrderButtons: next })}
-                label="Show quick “Order similar” button on cards"
-                description="Turn off for clean gallery artwork (tap any card to order)"
+                label={isFr ? 'Afficher « Commander » sur chaque carte' : 'Show quick “Order design” button on cards'}
+                description={isFr ? 'Désactiver pour une galerie épurée' : 'Turn off for clean gallery artwork (tap any card to order)'}
               />
             </div>
           </section>
@@ -362,7 +368,7 @@ export function ClientSettingsModal({
           <section className="space-y-4 pt-5 border-t border-[#e8e5f9] dark:border-[#2d2a6b]">
             <h4 className="font-display text-xs font-extrabold uppercase tracking-[0.12em] text-[#1faa59] flex items-center gap-2">
               <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Your WhatsApp request defaults</span>
+              <span>{isFr ? 'Vos préférences WhatsApp' : 'Your WhatsApp request defaults'}</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -371,7 +377,7 @@ export function ClientSettingsModal({
                   htmlFor="settings-default-brand"
                   className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1.5"
                 >
-                  Saved business / event name
+                  {isFr ? 'Nom d’entreprise / événement' : 'Saved business / event name'}
                 </label>
                 <input
                   id="settings-default-brand"
@@ -380,7 +386,7 @@ export function ClientSettingsModal({
                   onChange={(e) =>
                     onUpdateSettings({ defaultBusinessName: e.target.value.slice(0, 80) })
                   }
-                  placeholder="e.g. Hajia’s Kitchen"
+                  placeholder={isFr ? 'ex. Cuisine Fatou' : 'e.g. Hajia’s Kitchen'}
                   className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] text-sm text-[#1c1a3d] dark:text-[#f1eeff] placeholder:text-[#5b5880] dark:placeholder:text-[#b3afdd] focus:outline-none focus:ring-2 focus:ring-[#ff3d81]"
                 />
               </div>
@@ -390,7 +396,7 @@ export function ClientSettingsModal({
                   htmlFor="settings-default-phone"
                   className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1.5"
                 >
-                  Your WhatsApp / phone
+                  {isFr ? 'Votre WhatsApp / téléphone' : 'Your WhatsApp / phone'}
                 </label>
                 <input
                   id="settings-default-phone"
@@ -407,7 +413,7 @@ export function ClientSettingsModal({
 
             <div>
               <p className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-2">
-                Preferred delivery speed
+                {isFr ? 'Délai souhaité' : 'Preferred delivery speed'}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {TURNAROUND_OPTIONS.map((opt) => {
@@ -433,7 +439,7 @@ export function ClientSettingsModal({
 
             <div>
               <p className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-2">
-                Where you mostly post or print
+                {isFr ? 'Format habituel' : 'Where you mostly post or print'}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {FORMAT_OPTIONS.map((opt) => {
@@ -461,8 +467,8 @@ export function ClientSettingsModal({
               <SettingSwitch
                 checked={settings.autoIncludeBrandDna}
                 onChange={(next) => onUpdateSettings({ autoIncludeBrandDna: next })}
-                label="Auto-attach saved Brand DNA"
-                description="Include your chosen colours & tone on WhatsApp requests"
+                label={isFr ? 'Joindre mon ADN de marque' : 'Auto-attach saved Brand DNA'}
+                description={isFr ? 'Inclure vos couleurs sur les demandes WhatsApp' : 'Include your chosen colours & tone on WhatsApp requests'}
               />
             </div>
           </section>
@@ -470,7 +476,7 @@ export function ClientSettingsModal({
           {/* Section 4: Quick Studio Tools & Shortcuts */}
           <section className="space-y-3 pt-5 border-t border-[#e8e5f9] dark:border-[#2d2a6b]">
             <h4 className="font-display text-xs font-extrabold uppercase tracking-[0.12em] text-[#5b5880] dark:text-[#b3afdd]">
-              Quick tools &amp; shortcuts
+              {isFr ? 'Outils rapides & raccourcis' : 'Quick tools & shortcuts'}
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -487,7 +493,7 @@ export function ClientSettingsModal({
                 ) : (
                   <>
                     <Contact className="w-3.5 h-3.5 text-[#1faa59] shrink-0" aria-hidden="true" />
-                    <span>Save Smart Don contact (.vcf)</span>
+                    <span>{isFr ? 'Enregistrer le contact (.vcf)' : 'Save Smart Don contact (.vcf)'}</span>
                   </>
                 )}
               </button>
@@ -501,7 +507,7 @@ export function ClientSettingsModal({
                 className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#d8d3f5] dark:border-[#2d2a6b] bg-[#f4f1ff] dark:bg-[#0e0d28] hover:border-[#ffb400] text-xs font-semibold text-[#14123a] dark:text-white transition-colors cursor-pointer whitespace-nowrap"
               >
                 <UserCircle2 className="w-3.5 h-3.5 text-[#ffb400] shrink-0" aria-hidden="true" />
-                <span>Profile &amp; avatar</span>
+                <span>{isFr ? 'Profil & avatar' : 'Profile & avatar'}</span>
               </button>
 
               <a
@@ -510,7 +516,7 @@ export function ClientSettingsModal({
                 className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#d8d3f5] dark:border-[#2d2a6b] bg-[#f4f1ff] dark:bg-[#0e0d28] hover:border-[#ff3d81] text-xs font-semibold text-[#14123a] dark:text-white transition-colors whitespace-nowrap"
               >
                 <Palette className="w-3.5 h-3.5 text-[#ff3d81] shrink-0" aria-hidden="true" />
-                <span>Brand DNA studio</span>
+                <span>{isFr ? 'Studio ADN' : 'Brand DNA studio'}</span>
               </a>
 
               <a
@@ -519,7 +525,7 @@ export function ClientSettingsModal({
                 className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#d8d3f5] dark:border-[#2d2a6b] bg-[#f4f1ff] dark:bg-[#0e0d28] hover:border-[#3a36ff] text-xs font-semibold text-[#14123a] dark:text-white transition-colors whitespace-nowrap"
               >
                 <PackageSearch className="w-3.5 h-3.5 text-[#3a36ff] dark:text-[#ffb400] shrink-0" aria-hidden="true" />
-                <span>Track my order</span>
+                <span>{isFr ? 'Suivre ma commande' : 'Track my order'}</span>
               </a>
             </div>
 
@@ -535,7 +541,9 @@ export function ClientSettingsModal({
                     onClick={onClearSavedStyles}
                     className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] hover:text-[#ff3d81] cursor-pointer"
                   >
-                    Clear saved styles ({savedStylesCount})
+                    {isFr
+                      ? `Effacer les favoris (${savedStylesCount})`
+                      : `Clear saved styles (${savedStylesCount})`}
                   </button>
                 ) : (
                   <span />
@@ -548,7 +556,7 @@ export function ClientSettingsModal({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] hover:text-[#14123a] dark:hover:text-white cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Reset preferences</span>
+                    <span>{isFr ? 'Réinitialiser' : 'Reset preferences'}</span>
                   </button>
                 )}
               </div>
@@ -557,7 +565,9 @@ export function ClientSettingsModal({
             <div className="rounded-xl bg-[#f4f1ff] dark:bg-[#0e0d28] border border-[#d8d3f5] dark:border-[#2d2a6b] p-3.5 flex items-start gap-2.5">
               <Lock className="w-4 h-4 text-[#5b5880] dark:text-[#b3afdd] shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-xs text-[#5b5880] dark:text-[#b3afdd] leading-relaxed">
-                Service prices, promo bundles, portfolio items, and payment accounts are verified by Smart Don Graphics and stay locked for everyone.
+                {isFr
+                  ? 'Les tarifs, offres promo, créations du portfolio et comptes de paiement sont vérifiés par Smart Don Graphics.'
+                  : 'Service prices, promo bundles, portfolio items, and payment accounts are verified by Smart Don Graphics and stay locked for everyone.'}
               </p>
             </div>
           </section>

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { FileText, MessageCircle, RotateCcw } from 'lucide-react';
 import { buildWhatsAppUrl } from '../data/siteData';
+import { AppLang } from '../utils/i18n';
 
 interface FlyerPreviewerSectionProps {
+  lang?: AppLang;
   onStartBriefWithContext: (label: string) => void;
 }
 
@@ -110,8 +112,10 @@ const TEMPLATE_DEFAULTS: Record<
 };
 
 export function FlyerPreviewerSection({
+  lang = 'en',
   onStartBriefWithContext,
 }: FlyerPreviewerSectionProps) {
+  const isFr = lang === 'fr';
   const [templateId, setTemplateId] = useState<FlyerTemplateId>('birthday');
   const [themeId, setThemeId] = useState<string>(FLYER_THEMES[0].id);
   const [ratio, setRatio] = useState<'4:5' | '1:1'>('4:5');
@@ -146,13 +150,15 @@ export function FlyerPreviewerSection({
             {/* Top-Left Controls: Heading, Template Switcher & Colour Mood */}
             <div className="lg:col-start-1">
               <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ff3d81] mb-2">
-                Interactive layout previewer
+                {isFr ? 'Prévisualiseur interactif' : 'Interactive layout previewer'}
               </p>
               <h2 className="font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold tracking-tight text-[#14123a] dark:text-white leading-[1.08]">
-                Test your flyer text before ordering
+                {isFr ? 'Testez le texte de votre flyer avant de commander' : 'Test your flyer text before ordering'}
               </h2>
               <p className="mt-2.5 text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] max-w-[54ch]">
-                Type your event title, date, or promo offer to preview how your message stacks up, then send the exact concept to Smart Don.
+                {isFr
+                  ? 'Saisissez votre titre, date ou offre promo pour voir l’équilibre du message, puis envoyez le concept exact à Smart Don.'
+                  : 'Type your event title, date, or promo offer to preview how your message stacks up, then send the exact concept to Smart Don.'}
               </p>
 
               {/* Template switcher */}
@@ -198,7 +204,7 @@ export function FlyerPreviewerSection({
               {/* Colour mood selector — placed directly above preview on mobile */}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mr-1">
-                  Colour mood:
+                  {isFr ? 'Ambiance :' : 'Colour mood:'}
                 </span>
                 {FLYER_THEMES.map((theme) => {
                   const active = theme.id === activeTheme.id;
@@ -290,7 +296,9 @@ export function FlyerPreviewerSection({
               </div>
 
               <p className="mt-4 text-xs text-[#5b5880] dark:text-[#b3afdd] text-center">
-                Concept layout preview · {activeTheme.name} mood · Smart Don adds custom photography, lighting &amp; print finishing.
+                {isFr
+                  ? `Aperçu du concept · ${activeTheme.name} · Smart Don ajoute photos, lumières et finition professionnelle.`
+                  : `Concept layout preview · ${activeTheme.name} mood · Smart Don adds custom photography, lighting & print finishing.`}
               </p>
             </div>
 
@@ -302,7 +310,7 @@ export function FlyerPreviewerSection({
                     htmlFor="preview-kicker"
                     className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1"
                   >
-                    Top label
+                    {isFr ? 'Ligne supérieure' : 'Top label'}
                   </label>
                   <input
                     id="preview-kicker"
@@ -318,7 +326,7 @@ export function FlyerPreviewerSection({
                     htmlFor="preview-date"
                     className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1"
                   >
-                    Date, time or price highlight
+                    {isFr ? 'Date, heure ou prix' : 'Date, time or price highlight'}
                   </label>
                   <input
                     id="preview-date"
@@ -334,7 +342,7 @@ export function FlyerPreviewerSection({
                     htmlFor="preview-headline"
                     className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1"
                   >
-                    Main headline / Celebrant or Business name
+                    {isFr ? 'Titre principal / Nom ou entreprise' : 'Main headline / Celebrant or Business name'}
                   </label>
                   <input
                     id="preview-headline"
@@ -350,7 +358,7 @@ export function FlyerPreviewerSection({
                     htmlFor="preview-venue"
                     className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1"
                   >
-                    Venue, offer or key details
+                    {isFr ? 'Lieu, offre ou détails clés' : 'Venue, offer or key details'}
                   </label>
                   <input
                     id="preview-venue"
@@ -366,7 +374,7 @@ export function FlyerPreviewerSection({
                     htmlFor="preview-contact"
                     className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1"
                   >
-                    Phone / RSVP footer line
+                    {isFr ? 'Téléphone / RSVP' : 'Phone / RSVP footer line'}
                   </label>
                   <input
                     id="preview-contact"
@@ -387,7 +395,7 @@ export function FlyerPreviewerSection({
                   className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Design this for me</span>
+                  <span>{isFr ? 'Créer ce design pour moi' : 'Design this for me'}</span>
                 </a>
 
                 <button
@@ -396,17 +404,17 @@ export function FlyerPreviewerSection({
                   className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#3a36ff] hover:bg-[#ff3d81] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Use in brief builder</span>
+                  <span>{isFr ? 'Utiliser dans le brief' : 'Use in brief builder'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => applyTemplate(templateId)}
-                  aria-label="Reset sample text"
+                  aria-label={isFr ? 'Réinitialiser le texte' : 'Reset sample text'}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full border border-[#d8d3f5] dark:border-[#2d2a6b] text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] hover:text-[#14123a] dark:hover:text-white cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Reset</span>
+                  <span>{isFr ? 'Réinitialiser' : 'Reset'}</span>
                 </button>
               </div>
             </div>

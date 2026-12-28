@@ -10,8 +10,10 @@ import {
   Upload,
 } from 'lucide-react';
 import { PORTFOLIO_SAMPLES, PortfolioSample } from '../data/siteData';
+import { AppLang, COPY } from '../utils/i18n';
 
 interface ShowcaseAndFormatsProps {
+  lang?: AppLang;
   onSelectSample: (sample: PortfolioSample) => void;
   onStartBriefWithContext: (label: string) => void;
 }
@@ -151,7 +153,7 @@ const FORMAT_SPECS: FormatSpec[] = [
     ratioLabel: '1:1.41',
     dimensions: '210 × 297 mm (300 DPI)',
     aspectClass: 'aspect-[210/297] w-28 sm:w-32',
-    bestFor: 'Handouts, shop posters, menus, and local Tamale print-shop production.',
+    bestFor: 'Handouts, shop posters, menus, and print-shop production anywhere in the world.',
     deliveryNote: 'Delivered as print-ready CMYK PDF + digital JPG.',
   },
   {
@@ -166,9 +168,11 @@ const FORMAT_SPECS: FormatSpec[] = [
 ];
 
 export function CaseStudiesSection({
+  lang = 'en',
   onSelectSample,
   onStartBriefWithContext,
 }: ShowcaseAndFormatsProps) {
+  const labels = COPY[lang];
   const [pairId, setPairId] = useState<string>(MAKEOVER_PAIRS[0].id);
   const [splitPos, setSplitPos] = useState<number>(50);
   const [dragging, setDragging] = useState(false);
@@ -201,24 +205,24 @@ export function CaseStudiesSection({
     <section id="case-studies" className="py-12 sm:py-16">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ff3d81] mb-2">
-          Brand suites &amp; makeovers
+          {labels.caseEyebrow}
         </p>
-        <h2 className="font-display text-[clamp(2rem,4.5vw,3.1rem)] font-extrabold tracking-tight text-[#14123a] dark:text-white leading-[1.06]">
-          Cohesive brand showcases
+        <h2 className="font-display text-[clamp(2rem,4.5vw,3.1rem)] font-extrabold tracking-tight text-[#14123a] dark:text-white leading-[1.06] [text-wrap:balance]">
+          {labels.caseTitle}
         </h2>
         <p className="mt-3 text-base sm:text-lg text-[#5b5880] dark:text-[#b3afdd] max-w-[60ch] mb-8">
-          Drag the makeover slider below to compare an ordinary DIY draft against the Smart Don Graphics finish, or browse complete brand suites.
+          {labels.caseSubtitle}
         </p>
 
         {/* Interactive Before & After Redesign Slider */}
-        <div className="mb-10 rounded-3xl bg-white dark:bg-[#1a1850] border border-[#d8d3f5] dark:border-[#2d2a6b] p-5 sm:p-7">
+        <div className="mb-10 rounded-3xl bg-white dark:bg-[#1a1850] border border-[#d8d3f5] dark:border-[#2d2a6b] p-5 sm:p-7 shadow-sm">
           <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-6 sm:gap-8 items-center">
             <div>
               <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#3a36ff] dark:text-[#ffb400]">
-                Before &amp; after comparison
+                {labels.makeoverEyebrow}
               </p>
-              <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#14123a] dark:text-white mt-1.5 leading-tight">
-                See the Smart Don upgrade
+              <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[#14123a] dark:text-white mt-1.5 leading-tight [text-wrap:balance]">
+                {labels.makeoverTitle}
               </h3>
               <p className="mt-2.5 text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] leading-relaxed">
                 {activePair.upgradeNote}
@@ -251,7 +255,7 @@ export function CaseStudiesSection({
 
               <div className="mt-5">
                 <label className="block text-xs font-semibold text-[#5b5880] dark:text-[#b3afdd] mb-1.5 tabular-nums">
-                  Slide position · Before {splitPos}% / After {100 - splitPos}%
+                  {labels.makeoverSlideLabel(splitPos, 100 - splitPos)}
                 </label>
                 <input
                   type="range"
@@ -275,7 +279,7 @@ export function CaseStudiesSection({
                   className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#ff3d81] hover:bg-[#e1286a] text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Upgrade my existing flyer</span>
+                  <span>{labels.makeoverCta}</span>
                 </button>
 
                 <button
@@ -283,7 +287,7 @@ export function CaseStudiesSection({
                   onClick={() => onSelectSample(afterSample)}
                   className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#14123a] dark:text-[#ffb400] hover:underline underline-offset-4 cursor-pointer"
                 >
-                  <span>Inspect finished artwork</span>
+                  <span>{labels.makeoverInspect}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
@@ -293,14 +297,24 @@ export function CaseStudiesSection({
             <div className="flex flex-col items-center">
               <div
                 ref={stageRef}
+                tabIndex={0}
+                role="slider"
+                aria-label="Before and after comparison slider"
+                aria-valuemin={8}
+                aria-valuemax={92}
+                aria-valuenow={splitPos}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft') setSplitPos((p) => Math.max(8, p - 4));
+                  if (e.key === 'ArrowRight') setSplitPos((p) => Math.min(92, p + 4));
+                }}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={() => setDragging(false)}
                 onPointerCancel={() => setDragging(false)}
                 onContextMenu={(e) => e.preventDefault()}
-                className="relative w-full max-w-[360px] aspect-[4/5] rounded-2xl overflow-hidden border-2 border-[#d8d3f5] dark:border-[#2d2a6b] shadow-lg select-none touch-none cursor-ew-resize bg-[#0e0d28]"
+                className="relative w-full max-w-[360px] aspect-[4/5] rounded-2xl overflow-hidden border-2 border-[#d8d3f5] dark:border-[#2d2a6b] shadow-lg select-none touch-none cursor-ew-resize bg-[#0e0d28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff3d81]"
               >
-                {/* AFTER Layer: Finished Smart Don Graphics Design */}
+                {/* AFTER Layer: Finished Smart Don Graphics artwork */}
                 <img
                   src={afterSample.image}
                   alt={`After redesign: ${afterSample.title} by Smart Don Graphics`}
@@ -309,7 +323,7 @@ export function CaseStudiesSection({
                   className="absolute inset-0 w-full h-full object-cover select-none"
                 />
                 <span className="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-md bg-[#14123a]/85 text-[#ffb400] text-[11px] font-bold tracking-wide">
-                  After · Smart Don
+                  {labels.makeoverAfterTag}
                 </span>
 
                 {/* BEFORE Layer: Unstyled DIY Draft clipped to splitPos */}
@@ -319,7 +333,7 @@ export function CaseStudiesSection({
                 >
                   <div className="flex items-center justify-between">
                     <span className="px-2 py-0.5 rounded bg-[#d4d4d4] text-[#333333] text-[11px] font-bold">
-                      Before · Plain Draft
+                      {labels.makeoverBeforeTag}
                     </span>
                   </div>
 
@@ -354,7 +368,7 @@ export function CaseStudiesSection({
                 </div>
               </div>
               <p className="mt-2.5 text-xs text-[#5b5880] dark:text-[#b3afdd]">
-                Drag left or right across the image to compare
+                {labels.makeoverDragHint}
               </p>
             </div>
           </div>
@@ -411,7 +425,7 @@ export function CaseStudiesSection({
                   onClick={() => onStartBriefWithContext(`${study.title} (${study.deliverables})`)}
                   className="inline-flex items-center justify-between w-full min-h-[42px] px-4 py-2 rounded-full bg-[#f4f1ff] dark:bg-[#0e0d28] hover:bg-[#14123a] hover:text-white dark:hover:bg-[#ffb400] dark:hover:text-[#14123a] text-sm font-semibold text-[#14123a] dark:text-white transition-colors cursor-pointer"
                 >
-                  <span>Request a brand bundle</span>
+                  <span>{labels.caseBundleCta}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
@@ -433,10 +447,13 @@ interface PhotoCheckResult {
 }
 
 export function FormatGuideSection({
+  lang = 'en',
   onStartBriefWithContext,
 }: {
+  lang?: AppLang;
   onStartBriefWithContext: (label: string) => void;
 }) {
+  const labels = COPY[lang];
   const [toolTab, setToolTab] = useState<'formats' | 'photo-check'>('formats');
   const [activeId, setActiveId] = useState<string>(FORMAT_SPECS[1].id);
   const [photoCheck, setPhotoCheck] = useState<PhotoCheckResult | null>(null);
@@ -498,12 +515,12 @@ export function FormatGuideSection({
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-6 border-b border-[#d8d3f5] dark:border-[#2d2a6b]">
             <div>
               <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ff3d81] mb-1">
-                Pre-design prep tools
+                {labels.formatEyebrow}
               </p>
               <h2 className="font-display text-[clamp(1.7rem,3.8vw,2.4rem)] font-extrabold tracking-tight text-[#14123a] dark:text-white leading-[1.08]">
                 {toolTab === 'formats'
-                  ? 'Not sure what size to pick?'
-                  : 'Check your photo quality before sending'}
+                  ? labels.formatTitleSizes
+                  : labels.formatTitlePhoto}
               </h2>
             </div>
 
@@ -523,7 +540,7 @@ export function FormatGuideSection({
                 }`}
               >
                 <Ruler className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Size guide</span>
+                <span>{labels.formatTabSizes}</span>
               </button>
 
               <button
@@ -537,7 +554,7 @@ export function FormatGuideSection({
                 }`}
               >
                 <FileImage className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Photo quality check</span>
+                <span>{labels.formatTabPhoto}</span>
               </button>
             </div>
           </div>
@@ -546,7 +563,7 @@ export function FormatGuideSection({
             <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 items-center">
               <div>
                 <p className="text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] max-w-[54ch]">
-                  Tap a format below to compare proportions and exact dimensions for social media or print.
+                  {labels.formatSubtitle}
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -598,7 +615,7 @@ export function FormatGuideSection({
                     className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#3a36ff] hover:bg-[#ff3d81] text-white text-sm font-semibold transition-colors cursor-pointer"
                   >
                     <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Start brief in this format</span>
+                    <span>{labels.formatCta}</span>
                   </button>
                 </div>
               </div>
@@ -624,7 +641,7 @@ export function FormatGuideSection({
             <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-8 items-center">
               <div>
                 <p className="text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] max-w-[54ch]">
-                  Blurry photos or compressed WhatsApp screenshots can ruin a birthday flyer or print banner. Pick a photo from your device to test its print clarity privately—nothing leaves your phone.
+                  {labels.photoSubtitle}
                 </p>
 
                 <input
@@ -642,7 +659,7 @@ export function FormatGuideSection({
                     className="inline-flex items-center gap-2 min-h-[46px] px-5 py-2.5 rounded-full bg-[#14123a] hover:bg-[#3a36ff] dark:bg-[#ffb400] dark:hover:bg-[#ff3d81] text-white dark:text-[#14123a] dark:hover:text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{photoCheck ? 'Check another photo' : 'Choose photo from device'}</span>
+                    <span>{photoCheck ? labels.photoChooseAnotherBtn : labels.photoChooseBtn}</span>
                   </button>
 
                   {photoCheck && (
@@ -656,7 +673,7 @@ export function FormatGuideSection({
                       className="inline-flex items-center gap-2 min-h-[46px] px-5 py-2.5 rounded-full bg-[#ff3d81] hover:bg-[#e1286a] text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
                     >
                       <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Continue with brief</span>
+                      <span>{labels.photoContinueBtn}</span>
                     </button>
                   )}
                 </div>
@@ -716,10 +733,10 @@ export function FormatGuideSection({
                   <div className="space-y-2 max-w-[260px]">
                     <FileImage className="w-10 h-10 text-[#ffb400] mx-auto" aria-hidden="true" />
                     <p className="font-display font-bold text-base">
-                      Instant resolution check
+                      {labels.photoEmptyTitle}
                     </p>
                     <p className="text-xs text-[#cfcbff] leading-relaxed">
-                      Select a portrait or logo to verify whether it will look sharp on flyers and print banners.
+                      {labels.photoEmptySub}
                     </p>
                   </div>
                 )}

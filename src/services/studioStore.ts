@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -11,6 +12,7 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -32,6 +34,13 @@ export interface StudioInquiry extends BriefData {
   createdAtMs: number;
 }
 
+export interface ProofPin {
+  id: number;
+  x: number;
+  y: number;
+  note: string;
+}
+
 export interface OrderTrackDoc {
   trackingCode: string;
   firstName: string;
@@ -40,12 +49,15 @@ export interface OrderTrackDoc {
   statusNote: string;
   eta: string;
   proofImageUrl: string;
+  finalFileUrl: string;
   proofStatus: ProofStatus;
   clientFeedback: string;
+  proofPins: ProofPin[];
   revisionsUsed: number;
   receiptAmount: string;
   paymentStatus: PaymentStatus;
   paymentMethod: string;
+  paymentRef: string;
   updatedAtMs: number;
 }
 
@@ -81,6 +93,48 @@ export interface PromoBannerSetting {
   targetHref: string;
 }
 
+export type AvailabilityMode = 'open_rush' | 'standard_24h' | 'busy' | 'closed';
+
+export interface StudioAvailabilitySetting {
+  mode: AvailabilityMode;
+  message: string;
+}
+
+export interface PaystackSetting {
+  enabled: boolean;
+  checkoutUrl: string;
+  label: string;
+  feeEnabled?: boolean;
+  feeType?: 'percent' | 'flat';
+  feeValue?: number;
+}
+
+export const AVAILABILITY_PRESETS: Record<
+  AvailabilityMode,
+  { label: string; defaultMessage: string; dotColor: string }
+> = {
+  open_rush: {
+    label: 'Open · Same-day rush',
+    defaultMessage: 'Open today · Taking same-day rush & 24h design orders',
+    dotColor: '#1faa59',
+  },
+  standard_24h: {
+    label: 'Open · 24h turnaround',
+    defaultMessage: 'Open · Standard 24-hour design delivery',
+    dotColor: '#ffb400',
+  },
+  busy: {
+    label: 'Busy queue (24–48h)',
+    defaultMessage: 'High volume today · New briefs delivered within 24–48 hrs',
+    dotColor: '#ff7a00',
+  },
+  closed: {
+    label: 'Break / Away',
+    defaultMessage: 'Away briefly · Leave your brief & Smart Don will reply next',
+    dotColor: '#ff3d81',
+  },
+};
+
 function makeDocId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -105,6 +159,28 @@ export function sanitizeTrackingCode(raw: string): string {
 function tsToMs(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   return Date.now();
+}
+
+export function sanitizeProofPins(raw: unknown): ProofPin[] {
+  if (!Array.isArray(raw)) return [];
+  const pins: ProofPin[] = [];
+  for (let i = 0; i < raw.length && pins.length < 8; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const rawNote = typeof obj.note === 'string' ? obj.note.trim().slice(0, 160) : '';
+    const xVal = Number(obj.x);
+    const yVal = Number(obj.y);
+    const idVal = Number(obj.id);
+    if (!rawNote || !Number.isFinite(xVal) || !Number.isFinite(yVal)) continue;
+    pins.push({
+      id: Number.isInteger(idVal) && idVal >= 1 && idVal <= 20 ? idVal : pins.length + 1,
+      x: Math.max(0, Math.min(100, Number(xVal.toFixed(1)))),
+      y: Math.max(0, Math.min(100, Number(yVal.toFixed(1)))),
+      note: rawNote,
+    });
+  }
+  return pins;
 }
 
 export async function submitInquiryToStudio(
@@ -140,6 +216,8 @@ export async function submitInquiryToStudio(
   if (brief.assets?.trim()) inquiryPayload.assets = brief.assets.trim().slice(0, 160);
   if (brief.size?.trim()) inquiryPayload.size = brief.size.trim().slice(0, 160);
   if (brief.deadline?.trim()) inquiryPayload.deadline = brief.deadline.trim().slice(0, 120);
+  const cleanClientPhoto = sanitizeProfilePhoto(brief.clientPhotoUrl);
+  if (cleanClientPhoto) inquiryPayload.clientPhotoUrl = cleanClientPhoto;
 
   const trackPayload = {
     trackingCode,
@@ -149,12 +227,15 @@ export async function submitInquiryToStudio(
     statusNote: 'Brief received. Smart Don will confirm details on WhatsApp.',
     eta: brief.deadline?.trim().slice(0, 80) || 'Within 24 hours',
     proofImageUrl: '',
+    finalFileUrl: '',
     proofStatus: 'none' as ProofStatus,
     clientFeedback: '',
+    proofPins: [] as ProofPin[],
     revisionsUsed: 0,
     receiptAmount: '',
     paymentStatus: 'unpaid' as PaymentStatus,
-    paymentMethod: 'MTN MoMo',
+    paymentMethod: 'Paystack',
+    paymentRef: '',
     updatedAt: serverTimestamp(),
   };
 
@@ -163,6 +244,14 @@ export async function submitInquiryToStudio(
     batch.set(doc(db, 'inquiries', id), inquiryPayload);
     batch.set(doc(db, 'orderTracks', trackingCode), trackPayload);
     await batch.commit();
+
+    void sendOwnerSmsAlert({
+      orderCode: trackingCode,
+      clientName: cleanName,
+      designType: cleanType,
+      phone: cleanPhone,
+    });
+
     return { id, trackingCode };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -185,12 +274,15 @@ export async function lookupOrderTrack(rawCode: string): Promise<OrderTrackDoc |
       statusNote: typeof data.statusNote === 'string' ? data.statusNote : '',
       eta: typeof data.eta === 'string' ? data.eta : '',
       proofImageUrl: typeof data.proofImageUrl === 'string' ? data.proofImageUrl : '',
+      finalFileUrl: typeof data.finalFileUrl === 'string' ? data.finalFileUrl : '',
       proofStatus: (data.proofStatus as ProofStatus) || 'none',
       clientFeedback: typeof data.clientFeedback === 'string' ? data.clientFeedback : '',
+      proofPins: sanitizeProofPins(data.proofPins),
       revisionsUsed: typeof data.revisionsUsed === 'number' ? data.revisionsUsed : 0,
       receiptAmount: typeof data.receiptAmount === 'string' ? data.receiptAmount : '',
       paymentStatus: (data.paymentStatus as PaymentStatus) || 'unpaid',
-      paymentMethod: typeof data.paymentMethod === 'string' ? data.paymentMethod : 'MTN MoMo',
+      paymentMethod: typeof data.paymentMethod === 'string' ? data.paymentMethod : 'Paystack',
+      paymentRef: typeof data.paymentRef === 'string' ? data.paymentRef : '',
       updatedAtMs: tsToMs(data.updatedAt),
     };
   } catch (error) {
@@ -206,17 +298,20 @@ export async function syncOrderTrack(input: {
   statusNote: string;
   eta: string;
   proofImageUrl?: string;
+  finalFileUrl?: string;
   proofStatus?: ProofStatus;
   revisionsUsed?: number;
   receiptAmount?: string;
   paymentStatus?: PaymentStatus;
   paymentMethod?: string;
+  paymentRef?: string;
   inquiryId?: string;
 }): Promise<string> {
   const code = sanitizeTrackingCode(input.trackingCode) || generateTrackingCode();
   const trackPath = `orderTracks/${code}`;
 
   const cleanProofUrl = (input.proofImageUrl ?? '').trim().slice(0, 250000);
+  const cleanFinalUrl = (input.finalFileUrl ?? '').trim().slice(0, 250000);
   const resolvedProofStatus: ProofStatus =
     input.proofStatus ?? (cleanProofUrl ? 'pending_review' : 'none');
 
@@ -228,12 +323,15 @@ export async function syncOrderTrack(input: {
     statusNote: input.statusNote.trim().slice(0, 240),
     eta: input.eta.trim().slice(0, 80),
     proofImageUrl: cleanProofUrl,
+    finalFileUrl: cleanFinalUrl,
     proofStatus: resolvedProofStatus,
     clientFeedback: '',
+    proofPins: [] as ProofPin[],
     revisionsUsed: Math.max(0, Math.min(2, Math.round(input.revisionsUsed ?? 0))),
     receiptAmount: (input.receiptAmount ?? '').trim().slice(0, 40),
     paymentStatus: input.paymentStatus ?? 'unpaid',
-    paymentMethod: (input.paymentMethod ?? 'MTN MoMo').trim().slice(0, 60),
+    paymentMethod: (input.paymentMethod ?? 'Paystack').trim().slice(0, 60),
+    paymentRef: (input.paymentRef ?? '').trim().slice(0, 120),
     updatedAt: serverTimestamp(),
   };
 
@@ -245,6 +343,14 @@ export async function syncOrderTrack(input: {
         typeof existingData.clientFeedback === 'string' && resolvedProofStatus !== 'pending_review'
           ? existingData.clientFeedback
           : '';
+      const uploadedNewProof =
+        Boolean(cleanProofUrl) &&
+        typeof existingData.proofImageUrl === 'string' &&
+        existingData.proofImageUrl !== cleanProofUrl;
+      const preservedPins =
+        resolvedProofStatus === 'pending_review' && uploadedNewProof
+          ? ([] as ProofPin[])
+          : sanitizeProofPins(existingData.proofPins);
       await updateDoc(doc(db, 'orderTracks', code), {
         firstName: payload.firstName,
         designType: payload.designType,
@@ -252,8 +358,10 @@ export async function syncOrderTrack(input: {
         statusNote: payload.statusNote,
         eta: payload.eta,
         proofImageUrl: payload.proofImageUrl,
+        finalFileUrl: payload.finalFileUrl,
         proofStatus: payload.proofStatus,
         clientFeedback: preserveFeedback.slice(0, 400),
+        proofPins: preservedPins,
         revisionsUsed:
           typeof input.revisionsUsed === 'number'
             ? payload.revisionsUsed
@@ -263,6 +371,12 @@ export async function syncOrderTrack(input: {
         receiptAmount: payload.receiptAmount,
         paymentStatus: payload.paymentStatus,
         paymentMethod: payload.paymentMethod,
+        paymentRef:
+          input.paymentRef !== undefined
+            ? payload.paymentRef
+            : typeof existingData.paymentRef === 'string'
+              ? existingData.paymentRef.slice(0, 120)
+              : '',
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -293,6 +407,7 @@ export async function submitClientProofDecision(input: {
   decision: 'approved' | 'revision_requested';
   currentRevisionsUsed: number;
   feedback?: string;
+  proofPins?: ProofPin[];
 }): Promise<void> {
   const code = sanitizeTrackingCode(input.trackingCode);
   const path = `orderTracks/${code}`;
@@ -307,18 +422,48 @@ export async function submitClientProofDecision(input: {
       });
     } else {
       const nextRev = Math.min(2, Math.max(0, input.currentRevisionsUsed) + 1);
-      const cleanFeedback = (input.feedback ?? '').trim().slice(0, 400);
-      if (cleanFeedback.length < 3) {
-        throw new Error('Please describe the edit you want (at least 3 characters).');
+      const cleanPins = sanitizeProofPins(input.proofPins);
+      const pinSummary = cleanPins.map((p) => `#${p.id}: ${p.note}`).join(' · ');
+      const typedFeedback = (input.feedback ?? '').trim();
+      const combinedFeedback = (
+        typedFeedback && pinSummary
+          ? `${typedFeedback} (${pinSummary})`
+          : typedFeedback || pinSummary
+      )
+        .trim()
+        .slice(0, 400);
+      if (combinedFeedback.length < 3) {
+        throw new Error('Please tap on the draft to drop a pin or describe the edit you want.');
       }
       await updateDoc(doc(db, 'orderTracks', code), {
         proofStatus: 'revision_requested',
         stage: 'revisions',
         revisionsUsed: nextRev,
-        clientFeedback: cleanFeedback,
+        clientFeedback: combinedFeedback,
+        proofPins: cleanPins,
         updatedAt: serverTimestamp(),
       });
     }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function submitClientPaymentClaim(input: {
+  trackingCode: string;
+  paymentRef: string;
+}): Promise<void> {
+  const code = sanitizeTrackingCode(input.trackingCode);
+  const path = `orderTracks/${code}`;
+  const cleanRef = input.paymentRef.trim().slice(0, 120);
+  if (cleanRef.length < 3) {
+    throw new Error('Please enter your MoMo, transfer, or Remitly ID and sender name (at least 3 characters).');
+  }
+  try {
+    await updateDoc(doc(db, 'orderTracks', code), {
+      paymentRef: cleanRef,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -346,6 +491,7 @@ export async function fetchStudioInquiries(): Promise<StudioInquiry[]> {
         size: typeof data.size === 'string' ? data.size : '',
         deadline: typeof data.deadline === 'string' ? data.deadline : '',
         phone: String(data.phone || ''),
+        clientPhotoUrl: typeof data.clientPhotoUrl === 'string' ? data.clientPhotoUrl : '',
         status: (data.status as InquiryStatus) || 'new',
         notes: typeof data.notes === 'string' ? data.notes : '',
         trackingCode: typeof data.trackingCode === 'string' ? data.trackingCode : '',
@@ -378,12 +524,15 @@ export async function fetchAdminOrderTracksMap(): Promise<Record<string, OrderTr
         statusNote: typeof data.statusNote === 'string' ? data.statusNote : '',
         eta: typeof data.eta === 'string' ? data.eta : '',
         proofImageUrl: typeof data.proofImageUrl === 'string' ? data.proofImageUrl : '',
+        finalFileUrl: typeof data.finalFileUrl === 'string' ? data.finalFileUrl : '',
         proofStatus: (data.proofStatus as ProofStatus) || 'none',
         clientFeedback: typeof data.clientFeedback === 'string' ? data.clientFeedback : '',
+        proofPins: sanitizeProofPins(data.proofPins),
         revisionsUsed: typeof data.revisionsUsed === 'number' ? data.revisionsUsed : 0,
         receiptAmount: typeof data.receiptAmount === 'string' ? data.receiptAmount : '',
         paymentStatus: (data.paymentStatus as PaymentStatus) || 'unpaid',
-        paymentMethod: typeof data.paymentMethod === 'string' ? data.paymentMethod : 'MTN MoMo',
+        paymentMethod: typeof data.paymentMethod === 'string' ? data.paymentMethod : 'Paystack',
+        paymentRef: typeof data.paymentRef === 'string' ? data.paymentRef : '',
         updatedAtMs: tsToMs(data.updatedAt),
       };
     }
@@ -425,7 +574,7 @@ export async function fetchCustomPortfolioItems(): Promise<CustomPortfolioDoc[]>
     const q = query(
       collection(db, path),
       orderBy('createdAt', 'desc'),
-      limit(50),
+      limit(100),
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -495,7 +644,7 @@ export async function fetchCustomPricingItems(): Promise<CustomPricingDoc[]> {
     const q = query(
       collection(db, path),
       orderBy('sortOrder', 'asc'),
-      limit(20),
+      limit(50),
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -622,6 +771,220 @@ export async function savePromoBannerSetting(setting: PromoBannerSetting): Promi
       headline: (setting.headline.trim() || 'Special graphic design bundles available this week').slice(0, 160),
       ctaLabel: (setting.ctaLabel.trim() || 'Claim offer').slice(0, 40),
       targetHref: cleanHref,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchAvailabilitySetting(): Promise<StudioAvailabilitySetting | null> {
+  try {
+    const snap = await getDoc(doc(db, 'studioSettings', 'availability'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const rawMode = String(data.mode || 'open_rush') as AvailabilityMode;
+    const mode: AvailabilityMode =
+      rawMode in AVAILABILITY_PRESETS ? rawMode : 'open_rush';
+    return {
+      mode,
+      message: String(data.message || AVAILABILITY_PRESETS[mode].defaultMessage),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAvailabilitySetting(setting: StudioAvailabilitySetting): Promise<void> {
+  const path = 'studioSettings/availability';
+  const preset = AVAILABILITY_PRESETS[setting.mode] ?? AVAILABILITY_PRESETS.open_rush;
+  try {
+    await setDoc(doc(db, 'studioSettings', 'availability'), {
+      mode: setting.mode,
+      message: (setting.message.trim() || preset.defaultMessage).slice(0, 140),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function sanitizePaystackUrl(raw?: string | null): string {
+  const trimmed = (raw || '').trim().slice(0, 240);
+  if (!trimmed) return '';
+  if (/^https:\/\/(www\.)?(paystack\.com|paystack\.shop)\/[a-zA-Z0-9_./?=&-]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+export async function fetchPaystackSetting(): Promise<PaystackSetting | null> {
+  try {
+    const snap = await getDoc(doc(db, 'studioSettings', 'paystack'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const rawFeeVal =
+      typeof data.feeValue === 'number' && Number.isFinite(data.feeValue)
+        ? Math.max(0, Math.min(50, Number(data.feeValue)))
+        : 2.5;
+    return {
+      enabled: Boolean(data.enabled),
+      checkoutUrl: sanitizePaystackUrl(typeof data.checkoutUrl === 'string' ? data.checkoutUrl : ''),
+      label: String(data.label || 'Pay with Paystack (Card / MoMo / Bank)'),
+      feeEnabled: typeof data.feeEnabled === 'boolean' ? data.feeEnabled : true,
+      feeType: data.feeType === 'flat' ? 'flat' : 'percent',
+      feeValue: rawFeeVal,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function savePaystackSetting(setting: PaystackSetting): Promise<void> {
+  const path = 'studioSettings/paystack';
+  const rawUrl = setting.checkoutUrl.trim();
+  const cleanUrl = sanitizePaystackUrl(rawUrl);
+  if (rawUrl && !cleanUrl) {
+    throw new Error('Please enter a valid Paystack link starting with https://paystack.com/ or https://paystack.shop/');
+  }
+  const cleanFeeType = setting.feeType === 'flat' ? 'flat' : 'percent';
+  const rawFeeVal =
+    typeof setting.feeValue === 'number' && Number.isFinite(setting.feeValue)
+      ? setting.feeValue
+      : 2.5;
+  const cleanFeeVal = Math.max(0, Math.min(50, Number(rawFeeVal.toFixed(2))));
+
+  try {
+    await setDoc(doc(db, 'studioSettings', 'paystack'), {
+      enabled: Boolean(setting.enabled && cleanUrl),
+      checkoutUrl: cleanUrl,
+      label: (setting.label.trim() || 'Pay with Paystack (Card / MoMo / Bank)').slice(0, 80),
+      feeEnabled: setting.feeEnabled !== false && cleanFeeVal > 0,
+      feeType: cleanFeeType,
+      feeValue: cleanFeeVal,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface StudioProfileSetting {
+  photoUrl: string;
+  headline?: string;
+  bio?: string;
+  updatedAt?: any;
+}
+
+export async function fetchStudioProfileSetting(): Promise<StudioProfileSetting | null> {
+  try {
+    const snap = await getDoc(doc(db, 'studioSettings', 'profile'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : '',
+      headline: typeof data.headline === 'string' ? data.headline : '',
+      bio: typeof data.bio === 'string' ? data.bio : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStudioProfileSetting(setting: {
+  photoUrl: string;
+  headline?: string;
+  bio?: string;
+}): Promise<void> {
+  const path = 'studioSettings/profile';
+  try {
+    await setDoc(doc(db, 'studioSettings', 'profile'), {
+      photoUrl: setting.photoUrl.trim() || '/assets/smartdon/portrait.jpg',
+      headline: (setting.headline || '').trim().slice(0, 120),
+      bio: (setting.bio || '').trim().slice(0, 600),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export interface StudioInternationalSetting {
+  usdPerGhs: number;
+  eurPerGhs: number;
+  gbpPerGhs: number;
+  autoDetectCurrency: boolean;
+  backupMethodsTitle: string;
+  backupMethodsNote: string;
+  wiseEmail: string;
+  remitlyName: string;
+  bankDetails: string;
+}
+
+export const DEFAULT_INTERNATIONAL_SETTING: StudioInternationalSetting = {
+  usdPerGhs: 11.93,
+  eurPerGhs: 12.74,
+  gbpPerGhs: 15.24,
+  autoDetectCurrency: true,
+  backupMethodsTitle: 'Global Transfers & Remittances',
+  backupMethodsNote:
+    'Card declined internationally? We also accept Wise, WorldRemit, Remitly, and Western Union. Send a screenshot of your transfer on WhatsApp to confirm and start right away.',
+  wiseEmail: '',
+  remitlyName: '',
+  bankDetails: '',
+};
+
+function sanitizePositiveRate(raw: unknown, fallback: number): number {
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(num) || num <= 0 || num > 1000) return fallback;
+  return Number(num.toFixed(4));
+}
+
+export async function fetchStudioInternationalSetting(): Promise<StudioInternationalSetting> {
+  try {
+    const snap = await getDoc(doc(db, 'studioSettings', 'international'));
+    if (!snap.exists()) return { ...DEFAULT_INTERNATIONAL_SETTING };
+    const d = snap.data();
+    return {
+      usdPerGhs: sanitizePositiveRate(d.usdPerGhs, DEFAULT_INTERNATIONAL_SETTING.usdPerGhs),
+      eurPerGhs: sanitizePositiveRate(d.eurPerGhs, DEFAULT_INTERNATIONAL_SETTING.eurPerGhs),
+      gbpPerGhs: sanitizePositiveRate(d.gbpPerGhs, DEFAULT_INTERNATIONAL_SETTING.gbpPerGhs),
+      autoDetectCurrency:
+        typeof d.autoDetectCurrency === 'boolean'
+          ? d.autoDetectCurrency
+          : DEFAULT_INTERNATIONAL_SETTING.autoDetectCurrency,
+      backupMethodsTitle:
+        typeof d.backupMethodsTitle === 'string' && d.backupMethodsTitle.trim()
+          ? d.backupMethodsTitle.trim()
+          : DEFAULT_INTERNATIONAL_SETTING.backupMethodsTitle,
+      backupMethodsNote:
+        typeof d.backupMethodsNote === 'string' && d.backupMethodsNote.trim()
+          ? d.backupMethodsNote.trim()
+          : DEFAULT_INTERNATIONAL_SETTING.backupMethodsNote,
+      wiseEmail: typeof d.wiseEmail === 'string' ? d.wiseEmail.trim() : '',
+      remitlyName: typeof d.remitlyName === 'string' ? d.remitlyName.trim() : '',
+      bankDetails: typeof d.bankDetails === 'string' ? d.bankDetails.trim() : '',
+    };
+  } catch {
+    return { ...DEFAULT_INTERNATIONAL_SETTING };
+  }
+}
+
+export async function saveStudioInternationalSetting(
+  setting: StudioInternationalSetting,
+): Promise<void> {
+  const path = 'studioSettings/international';
+  try {
+    await setDoc(doc(db, 'studioSettings', 'international'), {
+      usdPerGhs: sanitizePositiveRate(setting.usdPerGhs, DEFAULT_INTERNATIONAL_SETTING.usdPerGhs),
+      eurPerGhs: sanitizePositiveRate(setting.eurPerGhs, DEFAULT_INTERNATIONAL_SETTING.eurPerGhs),
+      gbpPerGhs: sanitizePositiveRate(setting.gbpPerGhs, DEFAULT_INTERNATIONAL_SETTING.gbpPerGhs),
+      autoDetectCurrency: Boolean(setting.autoDetectCurrency),
+      backupMethodsTitle: (setting.backupMethodsTitle || '').trim().slice(0, 80),
+      backupMethodsNote: (setting.backupMethodsNote || '').trim().slice(0, 600),
+      wiseEmail: (setting.wiseEmail || '').trim().slice(0, 120),
+      remitlyName: (setting.remitlyName || '').trim().slice(0, 120),
+      bankDetails: (setting.bankDetails || '').trim().slice(0, 300),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -866,4 +1229,640 @@ export async function fetchOrderTracksByCodes(codes: string[]): Promise<OrderTra
   );
   return results.filter((docItem): docItem is OrderTrackDoc => Boolean(docItem));
 }
+
+export interface ClientReviewDoc {
+  id: string;
+  trackingCode: string;
+  clientName: string;
+  designType: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  createdAtMs: number;
+}
+
+export async function submitClientReview(input: {
+  trackingCode: string;
+  clientName: string;
+  designType: string;
+  rating: number;
+  comment: string;
+}): Promise<void> {
+  const code = sanitizeTrackingCode(input.trackingCode);
+  const path = `reviews/${code}`;
+  const cleanName = (input.clientName.trim() || 'Smart Don Client').slice(0, 60);
+  const cleanType = (input.designType.trim() || 'Graphic Design').slice(0, 120);
+  const cleanRating = Math.max(1, Math.min(5, Math.round(input.rating)));
+  const cleanComment = input.comment.trim().slice(0, 300);
+
+  if (cleanComment.length < 5) {
+    throw new Error('Please write at least 5 characters for your review.');
+  }
+
+  try {
+    await setDoc(doc(db, 'reviews', code), {
+      trackingCode: code,
+      clientName: cleanName,
+      designType: cleanType,
+      rating: cleanRating,
+      comment: cleanComment,
+      approved: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchApprovedReviews(): Promise<ClientReviewDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('approved', '==', true),
+      limit(18),
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          trackingCode: String(data.trackingCode || d.id),
+          clientName: String(data.clientName || 'Client'),
+          designType: String(data.designType || 'Graphic Design'),
+          rating: typeof data.rating === 'number' ? data.rating : 5,
+          comment: String(data.comment || ''),
+          approved: Boolean(data.approved),
+          createdAtMs: tsToMs(data.createdAt),
+        };
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAllReviewsForAdmin(): Promise<ClientReviewDoc[]> {
+  const path = 'reviews';
+  try {
+    const q = query(
+      collection(db, path),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        trackingCode: String(data.trackingCode || d.id),
+        clientName: String(data.clientName || 'Client'),
+        designType: String(data.designType || 'Graphic Design'),
+        rating: typeof data.rating === 'number' ? data.rating : 5,
+        comment: String(data.comment || ''),
+        approved: Boolean(data.approved),
+        createdAtMs: tsToMs(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function setReviewApproval(reviewId: string, approved: boolean): Promise<void> {
+  const docId = reviewId.trim();
+  const path = `reviews/${docId}`;
+  const ref = doc(db, 'reviews', docId);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      throw new Error('This review no longer exists.');
+    }
+    const existing = snap.data();
+    const expectedKeys = [
+      'trackingCode',
+      'clientName',
+      'designType',
+      'rating',
+      'comment',
+      'approved',
+      'createdAt',
+      'updatedAt',
+    ];
+    const keys = Object.keys(existing);
+    const hasExactKeys =
+      keys.length === expectedKeys.length &&
+      expectedKeys.every((k) => Object.prototype.hasOwnProperty.call(existing, k));
+
+    const existingRating = existing.rating;
+    const isAlreadyCompliant =
+      hasExactKeys &&
+      existing.trackingCode === docId &&
+      typeof existing.clientName === 'string' &&
+      existing.clientName.length >= 1 &&
+      existing.clientName.length <= 60 &&
+      typeof existing.designType === 'string' &&
+      existing.designType.length >= 1 &&
+      existing.designType.length <= 120 &&
+      typeof existingRating === 'number' &&
+      Number.isInteger(existingRating) &&
+      existingRating >= 1 &&
+      existingRating <= 5 &&
+      typeof existing.comment === 'string' &&
+      existing.comment.length >= 5 &&
+      existing.comment.length <= 300 &&
+      typeof existing.approved === 'boolean' &&
+      existing.createdAt instanceof Timestamp &&
+      existing.updatedAt instanceof Timestamp;
+
+    if (isAlreadyCompliant) {
+      await updateDoc(ref, {
+        approved,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const cleanCode = sanitizeTrackingCode(
+      typeof existing.trackingCode === 'string' && existing.trackingCode.trim()
+        ? existing.trackingCode
+        : docId,
+    );
+    const cleanName =
+      (typeof existing.clientName === 'string' ? existing.clientName.trim() : '') ||
+      'Smart Don Client';
+    const cleanType =
+      (typeof existing.designType === 'string' ? existing.designType.trim() : '') ||
+      'Graphic Design';
+    const rawRating = Number(existing.rating);
+    const cleanRating = Number.isFinite(rawRating)
+      ? Math.max(1, Math.min(5, Math.round(rawRating)))
+      : 5;
+    const rawComment =
+      (typeof existing.comment === 'string' ? existing.comment.trim() : '') || 'Great design service!';
+    const cleanComment =
+      rawComment.length >= 5 ? rawComment.slice(0, 300) : `${rawComment} — verified`.slice(0, 300);
+
+    await setDoc(ref, {
+      trackingCode: cleanCode || docId,
+      clientName: cleanName.slice(0, 60),
+      designType: cleanType.slice(0, 120),
+      rating: cleanRating,
+      comment: cleanComment,
+      approved: Boolean(approved),
+      createdAt: existing.createdAt instanceof Timestamp ? existing.createdAt : serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteClientReview(reviewId: string): Promise<void> {
+  const path = `reviews/${reviewId}`;
+  try {
+    await deleteDoc(doc(db, 'reviews', reviewId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export interface SiteVisitDoc {
+  id: string;
+  dateKey: string;
+  visitorKey: string;
+  device: 'mobile' | 'tablet' | 'desktop';
+  source: string;
+  entryPath: string;
+  isPwa: boolean;
+  createdAtMs: number;
+}
+
+export interface SiteVisitStats {
+  totalVisits: number;
+  todayVisits: number;
+  last7DaysVisits: number;
+  uniqueVisitors: number;
+  pwaOpens: number;
+  deviceCounts: {
+    mobile: number;
+    tablet: number;
+    desktop: number;
+  };
+  topSources: Array<{ name: string; count: number }>;
+  dailyTrend: Array<{ dateKey: string; label: string; count: number }>;
+  recentVisits: SiteVisitDoc[];
+}
+
+const VISIT_SESSION_KEY = 'smartdon_visit_recorded_v1';
+const VISITOR_DEVICE_KEY = 'smartdon_visitor_key_v1';
+let visitRecordedInMemory = false;
+
+function formatLocalDateKey(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getOrCreateVisitorKey(): string {
+  try {
+    const existing = localStorage.getItem(VISITOR_DEVICE_KEY) || '';
+    if (/^[a-zA-Z0-9_-]{4,40}$/.test(existing)) {
+      return existing;
+    }
+    const created = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`.slice(0, 40);
+    localStorage.setItem(VISITOR_DEVICE_KEY, created);
+    return created;
+  } catch {
+    return `v_${Date.now().toString(36)}`.slice(0, 40);
+  }
+}
+
+export async function recordSiteVisit(): Promise<void> {
+  if (visitRecordedInMemory || typeof window === 'undefined') return;
+  try {
+    if (sessionStorage.getItem(VISIT_SESSION_KEY) === '1') {
+      visitRecordedInMemory = true;
+      return;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  visitRecordedInMemory = true;
+  try {
+    sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+  } catch {
+    // Ignore
+  }
+
+  const ua = navigator.userAgent || '';
+  const isPwa =
+    Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+
+  let device: 'mobile' | 'tablet' | 'desktop' = 'desktop';
+  if (/iPad|Tablet/i.test(ua) || (window.innerWidth >= 640 && window.innerWidth < 1024)) {
+    device = 'tablet';
+  } else if (/Mobi|Android|iPhone|iPod/i.test(ua) || window.innerWidth < 640) {
+    device = 'mobile';
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  let source = 'Direct / WhatsApp';
+  const utm = (params.get('utm_source') || params.get('ref') || '').trim();
+  if (isPwa) {
+    source = 'Installed App (PWA)';
+  } else if (utm) {
+    source = utm.replace(/[\r\n<>]/g, ' ').slice(0, 80);
+  } else if (params.get('track')) {
+    source = 'Order Tracker Link';
+  } else if (params.get('design')) {
+    source = 'Shared Design Link';
+  } else if (params.get('cat')) {
+    source = 'Shared Category Link';
+  } else if (document.referrer) {
+    try {
+      const refHost = new URL(document.referrer).hostname.replace(/^www\./, '');
+      if (refHost && refHost !== window.location.hostname) {
+        source = refHost.slice(0, 80);
+      }
+    } catch {
+      // Keep default source
+    }
+  }
+
+  const rawEntry = window.location.hash
+    ? `/${window.location.hash}`
+    : params.get('track')
+      ? '/?track'
+      : params.get('design')
+        ? '/?design'
+        : window.location.pathname || '/';
+  const entryPath = (rawEntry.trim() || '/').slice(0, 80);
+
+  const visitId = makeDocId('visit');
+  const payload = {
+    dateKey: formatLocalDateKey(),
+    visitorKey: getOrCreateVisitorKey(),
+    device,
+    source: source || 'Direct / WhatsApp',
+    entryPath,
+    isPwa,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'siteVisits', visitId), payload);
+  } catch {
+    // Silent fail for visitors so analytics never interrupt UX
+  }
+}
+
+export async function fetchSiteVisitStats(): Promise<SiteVisitStats> {
+  const path = 'siteVisits';
+  try {
+    const q = query(
+      collection(db, path),
+      orderBy('createdAt', 'desc'),
+      limit(250),
+    );
+    const [countSnap, listSnap] = await Promise.all([
+      getCountFromServer(collection(db, path)).catch(() => null),
+      getDocs(q),
+    ]);
+
+    const recentVisits: SiteVisitDoc[] = listSnap.docs.map((d) => {
+      const data = d.data();
+      const rawDevice = data.device;
+      const device: 'mobile' | 'tablet' | 'desktop' =
+        rawDevice === 'mobile' || rawDevice === 'tablet' ? rawDevice : 'desktop';
+      return {
+        id: d.id,
+        dateKey: String(data.dateKey || ''),
+        visitorKey: String(data.visitorKey || ''),
+        device,
+        source: String(data.source || 'Direct / WhatsApp'),
+        entryPath: String(data.entryPath || '/'),
+        isPwa: Boolean(data.isPwa),
+        createdAtMs: tsToMs(data.createdAt),
+      };
+    });
+
+    const todayKey = formatLocalDateKey();
+    const daySlots: Array<{ dateKey: string; label: string; count: number }> = [];
+    const dayIndex = new Map<string, number>();
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dk = formatLocalDateKey(d);
+      const label = i === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' });
+      dayIndex.set(dk, daySlots.length);
+      daySlots.push({ dateKey: dk, label, count: 0 });
+    }
+
+    const uniqueKeys = new Set<string>();
+    const sourceMap = new Map<string, number>();
+    const deviceCounts = { mobile: 0, tablet: 0, desktop: 0 };
+    let todayVisits = 0;
+    let last7DaysVisits = 0;
+    let pwaOpens = 0;
+
+    for (const v of recentVisits) {
+      if (v.visitorKey) uniqueKeys.add(v.visitorKey);
+      if (v.dateKey === todayKey) todayVisits += 1;
+      if (v.isPwa) pwaOpens += 1;
+      deviceCounts[v.device] += 1;
+      sourceMap.set(v.source, (sourceMap.get(v.source) ?? 0) + 1);
+
+      const slotIdx = dayIndex.get(v.dateKey);
+      if (slotIdx !== undefined) {
+        daySlots[slotIdx].count += 1;
+        last7DaysVisits += 1;
+      }
+    }
+
+    const topSources = Array.from(sourceMap.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    const serverTotal = countSnap ? countSnap.data().count : recentVisits.length;
+
+    return {
+      totalVisits: Math.max(serverTotal, recentVisits.length),
+      todayVisits,
+      last7DaysVisits,
+      uniqueVisitors: uniqueKeys.size,
+      pwaOpens,
+      deviceCounts,
+      topSources,
+      dailyTrend: daySlots,
+      recentVisits: recentVisits.slice(0, 15),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export interface PromoCodeDoc {
+  id: string;
+  code: string;
+  discountType: 'percent' | 'flat';
+  discountValue: number;
+  label: string;
+  expiresAtDate: string;
+  active: boolean;
+  createdAtMs: number;
+}
+
+function sanitizeCouponCodeId(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 24);
+}
+
+export async function fetchActivePromoCodes(): Promise<PromoCodeDoc[]> {
+  try {
+    const q = query(
+      collection(db, 'promoCodes'),
+      where('active', '==', true),
+      limit(30),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        code: String(data.code || d.id),
+        discountType: data.discountType === 'flat' ? 'flat' : 'percent',
+        discountValue: typeof data.discountValue === 'number' ? data.discountValue : 10,
+        label: String(data.label || 'Studio Discount'),
+        expiresAtDate: typeof data.expiresAtDate === 'string' ? data.expiresAtDate : '',
+        active: Boolean(data.active),
+        createdAtMs: tsToMs(data.createdAt),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAllPromoCodesForAdmin(): Promise<PromoCodeDoc[]> {
+  const path = 'promoCodes';
+  try {
+    const q = query(
+      collection(db, path),
+      orderBy('createdAt', 'desc'),
+      limit(40),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        code: String(data.code || d.id),
+        discountType: data.discountType === 'flat' ? 'flat' : 'percent',
+        discountValue: typeof data.discountValue === 'number' ? data.discountValue : 10,
+        label: String(data.label || 'Studio Discount'),
+        expiresAtDate: typeof data.expiresAtDate === 'string' ? data.expiresAtDate : '',
+        active: Boolean(data.active),
+        createdAtMs: tsToMs(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function upsertPromoCode(input: {
+  code: string;
+  discountType: 'percent' | 'flat';
+  discountValue: number;
+  label?: string;
+  expiresAtDate?: string;
+  active?: boolean;
+}): Promise<void> {
+  const cleanCode = sanitizeCouponCodeId(input.code);
+  if (cleanCode.length < 3 || !/^[A-Z0-9-]+$/.test(cleanCode)) {
+    throw new Error('Coupon code must be 3–24 letters, numbers, or dashes (e.g. EASTER15).');
+  }
+  const discountType: 'percent' | 'flat' = input.discountType === 'flat' ? 'flat' : 'percent';
+  const maxAllowed = discountType === 'percent' ? 80 : 500;
+  const valNum = Math.max(1, Math.min(maxAllowed, Number(Number(input.discountValue || 0).toFixed(2))));
+  const cleanLabel = (
+    (input.label || '').trim() ||
+    (discountType === 'percent' ? `${valNum}% Studio Discount` : `GH₵${valNum} Off Order`)
+  ).slice(0, 80);
+  const cleanExpiry =
+    typeof input.expiresAtDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.expiresAtDate.trim())
+      ? input.expiresAtDate.trim()
+      : '';
+
+  const path = `promoCodes/${cleanCode}`;
+  const ref = doc(db, 'promoCodes', cleanCode);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        discountType,
+        discountValue: valNum,
+        label: cleanLabel,
+        expiresAtDate: cleanExpiry,
+        active: input.active !== false,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        code: cleanCode,
+        discountType,
+        discountValue: valNum,
+        label: cleanLabel,
+        expiresAtDate: cleanExpiry,
+        active: input.active !== false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deletePromoCode(codeId: string): Promise<void> {
+  const cleanCode = sanitizeCouponCodeId(codeId);
+  const path = `promoCodes/${cleanCode}`;
+  try {
+    await deleteDoc(doc(db, 'promoCodes', cleanCode));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export interface StudioSmsSetting {
+  enabled: boolean;
+  ownerPhone: string;
+  customTemplate: string;
+}
+
+export async function fetchStudioSmsSetting(): Promise<StudioSmsSetting> {
+  try {
+    const snap = await getDoc(doc(db, 'studioSettings', 'sms'));
+    if (!snap.exists()) {
+      return {
+        enabled: true,
+        ownerPhone: '+233537714873',
+        customTemplate: 'New order {code} from {name} ({type})! Check your Smart Don Studio Inbox.',
+      };
+    }
+    const data = snap.data();
+    return {
+      enabled: typeof data.enabled === 'boolean' ? data.enabled : true,
+      ownerPhone: typeof data.ownerPhone === 'string' && data.ownerPhone.trim() ? data.ownerPhone.trim() : '+233537714873',
+      customTemplate: typeof data.customTemplate === 'string' && data.customTemplate.trim()
+        ? data.customTemplate.trim()
+        : 'New order {code} from {name} ({type})! Check your Smart Don Studio Inbox.',
+    };
+  } catch {
+    return {
+      enabled: true,
+      ownerPhone: '+233537714873',
+      customTemplate: 'New order {code} from {name} ({type})! Check your Smart Don Studio Inbox.',
+    };
+  }
+}
+
+export async function saveStudioSmsSetting(setting: StudioSmsSetting): Promise<void> {
+  const path = 'studioSettings/sms';
+  try {
+    await setDoc(doc(db, 'studioSettings', 'sms'), {
+      enabled: Boolean(setting.enabled),
+      ownerPhone: (setting.ownerPhone.trim() || '+233537714873').slice(0, 40),
+      customTemplate: (setting.customTemplate.trim() || 'New order {code} from {name} ({type})! Check your Smart Don Studio Inbox.').slice(0, 240),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function sendOwnerSmsAlert(payload: {
+  orderCode: string;
+  clientName: string;
+  designType: string;
+  phone: string;
+}): Promise<void> {
+  try {
+    const settings = await fetchStudioSmsSetting();
+    if (!settings.enabled) return;
+
+    const msg = settings.customTemplate
+      .replace(/\{code\}/g, payload.orderCode)
+      .replace(/\{name\}/g, payload.clientName)
+      .replace(/\{type\}/g, payload.designType)
+      .replace(/\{phone\}/g, payload.phone);
+
+    await fetch('/api/studio/send-sms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: settings.ownerPhone,
+        message: msg,
+        orderCode: payload.orderCode,
+        clientName: payload.clientName,
+      }),
+    });
+  } catch {
+    // Silent fail for background notification
+  }
+}
+
+
+
 

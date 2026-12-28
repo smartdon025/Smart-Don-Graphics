@@ -5,7 +5,24 @@ export type PortfolioCategory =
   | 'Product promos'
   | 'Brand & print'
   | 'Events'
-  | 'Logos';
+  | 'Logos'
+  | 'Business ads & digital flyers'
+  | 'Church & school logos'
+  | 'Call cards (One sided)'
+  | 'Call cards (Two sided)'
+  | 'Invitation cards'
+  | 'Certificates'
+  | 'Citations'
+  | 'Music covers'
+  | 'Cloth / fabric designs'
+  | 'Document editing'
+  | 'Picture editing'
+  | 'Envelope designs'
+  | 'Label designs'
+  | 'YouTube thumbnails'
+  | 'Reel covers'
+  | 'Banners'
+  | 'Brochures';
 
 export interface PortfolioSample {
   id: number;
@@ -22,6 +39,7 @@ export interface ServiceItem {
 }
 
 export interface PriceItem {
+  id?: string;
   service: string;
   price: string;
   isNumeric: boolean;
@@ -45,6 +63,7 @@ export interface BriefData {
   size?: string;
   deadline?: string;
   phone?: string;
+  clientPhotoUrl?: string;
 }
 
 export interface SavedBrief {
@@ -55,7 +74,7 @@ export interface SavedBrief {
 
 export const SITE = {
   name: 'Smart Don Graphics',
-  fullName: 'Smart Don Graphics Design',
+  fullName: 'Smart Don Graphics',
   tagline: 'Innovation Design, Inspired By Your Vision.',
   whatsapp: '233537714873',
   whatsappFormatted: '+233 53 771 4873',
@@ -69,7 +88,7 @@ export const SITE = {
   },
   messages: {
     general: 'Hello Smart Don, I found your website and I’d like a design.',
-    sample: 'Hello Smart Don, I saw your “{title}” design on your website. I’d like something similar.',
+    sample: 'Hello Smart Don, I saw your “{title}” design on your website and I’d like to order this design.',
     service: 'Hello Smart Don, I’d like to ask about {service}.',
     order: 'Hello Smart Don, I’d like to order a {service} (GH₵{price}).',
     quote: 'Hello Smart Don, I’d like a quote for {service}.',
@@ -80,45 +99,99 @@ export const SITE = {
     { value: '150+', label: 'Designs in the portfolio' },
   ],
   perks: [
-    { title: '24-hour delivery', description: 'Your design is ready within 24 hours.' },
-    { title: 'Open 24/7', description: 'Message any day, at any time.' },
-    { title: 'Easy payment', description: 'Pay by Mobile Money or bank transfer.' },
+    { title: '24-hour global delivery', description: 'High-res designs sent worldwide within 24 hours.' },
+    { title: 'Open 24/7 worldwide', description: 'Serving clients across Ghana, Africa, UK, US & Europe.' },
+    { title: 'Paystack & global pay', description: 'MoMo, Visa, Mastercard, Apple Pay & bank via Paystack.' },
   ],
   services: [
     {
-      title: 'Flyers & posters',
-      description: 'Promotions, events, church programmes, shop openings.',
-      serviceQuery: 'Flyers & posters',
+      title: 'Business ads & digital flyers',
+      description: 'Promotions, shop openings, and social media ad flyers sized to stand out.',
+      serviceQuery: 'Business ads & digital flyers',
       accent: 'pink',
     },
     {
-      title: 'Birthday designs',
-      description: 'Celebration flyers with names, photos and your theme.',
-      serviceQuery: 'Birthday designs',
+      title: 'Birthday flyer designs',
+      description: 'Celebration flyers with names, photos, and your chosen theme.',
+      serviceQuery: 'Birthday flyer designs',
       accent: 'saffron',
     },
     {
-      title: 'Social media posts',
-      description: 'Posts and stories sized for WhatsApp, Instagram and Facebook.',
-      serviceQuery: 'Social media posts',
+      title: 'Event flyers',
+      description: 'Programmes, concerts, church events, conferences, and street parties.',
+      serviceQuery: 'Event flyers',
       accent: 'blue',
     },
     {
-      title: 'Logos & branding',
-      description: 'A logo and look that stays consistent everywhere.',
-      serviceQuery: 'Logos & branding',
+      title: 'Business logos',
+      description: 'Clean, memorable brand logos ready for print, signage, and social media.',
+      serviceQuery: 'Business logos',
       accent: 'pink',
     },
     {
-      title: 'Business cards',
-      description: 'Clean cards with your services, contacts and QR code.',
-      serviceQuery: 'Business cards',
+      title: 'Church & school logos',
+      description: 'Crests, emblems, and seals designed for churches, schools, and associations.',
+      serviceQuery: 'Church & school logos',
       accent: 'saffron',
     },
     {
-      title: 'Banners & packaging',
-      description: 'Roll-up banners, labels and product packaging.',
-      serviceQuery: 'Banners & packaging',
+      title: 'Call cards (1 & 2 sided)',
+      description: 'One-sided or double-sided call and business cards with QR codes and contacts.',
+      serviceQuery: 'Call card design',
+      accent: 'blue',
+    },
+    {
+      title: 'Invitation cards',
+      description: 'Weddings, naming ceremonies, birthdays, dinners, and VIP event invites.',
+      serviceQuery: 'Invitation cards',
+      accent: 'pink',
+    },
+    {
+      title: 'Certificates & citations',
+      description: 'Award certificates, appreciation citations, and ceremonial print layouts.',
+      serviceQuery: 'Certificates & citations',
+      accent: 'saffron',
+    },
+    {
+      title: 'Music covers',
+      description: 'Single, EP, album, and mixtape cover artwork ready for streaming platforms.',
+      serviceQuery: 'Music covers',
+      accent: 'blue',
+    },
+    {
+      title: 'Cloth & fabric designs',
+      description: 'Custom textile patterns, T-shirt graphics, and commemorative fabric prints.',
+      serviceQuery: 'Cloth / fabric designs',
+      accent: 'pink',
+    },
+    {
+      title: 'Document & picture editing',
+      description: 'Photo retouching, background removal, and clean document layout edits.',
+      serviceQuery: 'Document & picture editing',
+      accent: 'saffron',
+    },
+    {
+      title: 'Envelopes & label designs',
+      description: 'Branded office envelopes, product stickers, bottle labels, and packaging.',
+      serviceQuery: 'Envelope & label designs',
+      accent: 'blue',
+    },
+    {
+      title: 'YouTube & reel covers',
+      description: 'High-click YouTube thumbnails and vertical Instagram/TikTok reel covers.',
+      serviceQuery: 'YouTube thumbnails & reel covers',
+      accent: 'pink',
+    },
+    {
+      title: 'Banner designs',
+      description: 'Roll-up stands, shop signboards, backdrops, and outdoor flex banners.',
+      serviceQuery: 'Banner designs',
+      accent: 'saffron',
+    },
+    {
+      title: 'Brochure designs',
+      description: 'Bi-fold and tri-fold company profiles, menus, and event programmes.',
+      serviceQuery: 'Brochure designs',
       accent: 'blue',
     },
   ] as ServiceItem[],
@@ -160,20 +233,7 @@ export const SITE = {
       description: 'Labels and packaging. The price depends on your brand.',
     },
   ] as PriceItem[],
-  payments: [
-    {
-      provider: 'MTN Mobile Money',
-      label: 'Mobile Money number',
-      number: '0257201644',
-      accountName: 'Ali Sulemana',
-    },
-    {
-      provider: 'GCB Bank',
-      label: 'Account number',
-      number: '8121010065587',
-      accountName: 'Ali Sulemana',
-    },
-  ] as PaymentAccount[],
+  payments: [] as PaymentAccount[],
   processSteps: [
     {
       number: '01.',
@@ -193,7 +253,7 @@ export const SITE = {
     {
       number: '04.',
       title: 'Get the final files',
-      description: 'Receive your design ready to post online or print, within 24 hours.',
+      description: 'Receive your design ready to post online or print anywhere in the world, within 24 hours.',
     },
   ],
   filters: [
@@ -204,8 +264,74 @@ export const SITE = {
     'Brand & print',
     'Events',
     'Logos',
+    'Business ads & digital flyers',
+    'Church & school logos',
+    'Call cards (One sided)',
+    'Call cards (Two sided)',
+    'Invitation cards',
+    'Certificates',
+    'Citations',
+    'Music covers',
+    'Cloth / fabric designs',
+    'Document editing',
+    'Picture editing',
+    'Envelope designs',
+    'Label designs',
+    'YouTube thumbnails',
+    'Reel covers',
+    'Banners',
+    'Brochures',
   ] as PortfolioCategory[],
 };
+
+export const PORTFOLIO_CATEGORIES: Array<Exclude<PortfolioCategory, 'All'>> = [
+  'Birthday',
+  'Food & drinks',
+  'Product promos',
+  'Brand & print',
+  'Events',
+  'Logos',
+  'Business ads & digital flyers',
+  'Church & school logos',
+  'Call cards (One sided)',
+  'Call cards (Two sided)',
+  'Invitation cards',
+  'Certificates',
+  'Citations',
+  'Music covers',
+  'Cloth / fabric designs',
+  'Document editing',
+  'Picture editing',
+  'Envelope designs',
+  'Label designs',
+  'YouTube thumbnails',
+  'Reel covers',
+  'Banners',
+  'Brochures',
+];
+
+export const STUDIO_SERVICE_PRESETS: Array<{ service: string; description: string }> = [
+  { service: 'Business ad / digital flyer', description: 'Promotional or social media flyer ready to share online.' },
+  { service: 'Business logo', description: 'Custom logo design for your business or brand.' },
+  { service: 'Church / school logo', description: 'Crest or emblem designed for a church, school, or group.' },
+  { service: 'Call card design (One sided)', description: 'Single-sided call or business card ready for print.' },
+  { service: 'Call card design (Two sided)', description: 'Front-and-back call or business card with contacts and QR.' },
+  { service: 'Invitation card design', description: 'Custom event, wedding, naming, or celebration invitation.' },
+  { service: 'Certificate design', description: 'Formal certificate layout ready for names and printing.' },
+  { service: 'Citation design', description: 'Honour or appreciation citation layout ready to print or frame.' },
+  { service: 'Birthday flyer design', description: 'Names, photos, and your theme, ready to share.' },
+  { service: 'Music cover', description: 'Single, EP, or album artwork sized for streaming platforms.' },
+  { service: 'Event flyer design', description: 'Show, church programme, or event flyer ready for print & WhatsApp.' },
+  { service: 'Cloth / fabric design', description: 'Custom textile, shirt, or commemorative fabric artwork.' },
+  { service: 'Document editing', description: 'Clean formatting, corrections, or layout updates on documents.' },
+  { service: 'Picture editing', description: 'Photo retouching, colour enhancement, and background cleanup.' },
+  { service: 'Envelope design', description: 'Branded envelope layout matched to your logo and colours.' },
+  { service: 'Label design', description: 'Product sticker or bottle label design ready for printing.' },
+  { service: 'YouTube thumbnail', description: 'High-contrast video thumbnail built to boost clicks.' },
+  { service: 'Reel cover design', description: 'Vertical cover design for Instagram Reels, TikTok, or Shorts.' },
+  { service: 'Banner design', description: 'Roll-up and print banners for your business or event.' },
+  { service: 'Brochure design', description: 'Multi-panel brochure or programme layout ready for print.' },
+];
 
 const RAW_SAMPLES: Array<{ title: string; cat: Exclude<PortfolioCategory, 'All'> }> = [
   { title: 'Fruity Zobo drink promo', cat: 'Food & drinks' },
@@ -289,6 +415,7 @@ export const BRIEF_LABELS: Record<keyof BriefData, string> = {
   size: 'Used for',
   deadline: 'Needed by',
   phone: 'Contact',
+  clientPhotoUrl: 'Attached photo',
 };
 
 export interface BriefQuestion {
@@ -306,12 +433,15 @@ export const GUIDED_QUESTIONS: BriefQuestion[] = [
     key: 'type',
     prompt: 'Nice to meet you, {name}. What do you need designed?',
     chips: [
-      'Flyer',
+      'Business ad / flyer',
       'Birthday design',
-      'Social media post',
-      'Logo or brand',
-      'Business card',
-      'Banner / roll-up',
+      'Event flyer',
+      'Business or Church logo',
+      'Call card (1 or 2 sided)',
+      'Invitation / Certificate',
+      'Music cover / Thumbnail',
+      'Banner / Brochure / Label',
+      'Photo or Doc editing',
       'Something else',
     ],
   },
@@ -348,6 +478,60 @@ export const GUIDED_QUESTIONS: BriefQuestion[] = [
   },
 ];
 
+export const GUIDED_QUESTIONS_FR: BriefQuestion[] = [
+  {
+    key: 'name',
+    prompt: 'Bonjour, je suis l’assistant design de Smart Don. Quelques questions rapides pour réussir votre visuel. Quel est votre nom ?',
+  },
+  {
+    key: 'type',
+    prompt: 'Enchanté {name}. Quel type de design souhaitez-vous ?',
+    chips: [
+      'Flyer / pub entreprise',
+      'Design anniversaire',
+      'Affiche événement',
+      'Logo entreprise / église',
+      'Carte de visite',
+      'Invitation / certificat',
+      'Pochette / miniature',
+      'Bannière / brochure',
+      'Retouche photo / document',
+      'Autre projet',
+    ],
+  },
+  {
+    key: 'occasion',
+    prompt: 'Pour quelle occasion ? Décrivez l’événement, l’entreprise ou le produit.',
+  },
+  {
+    key: 'text',
+    prompt: 'Quel texte doit figurer dessus ? Noms, dates, lieu, prix, numéro, slogan.',
+  },
+  {
+    key: 'style',
+    prompt: 'Des couleurs, un style ou des exemples que vous aimez ?',
+  },
+  {
+    key: 'assets',
+    prompt: 'Avez-vous des photos ou un logo à inclure ? Vous pourrez les envoyer sur WhatsApp.',
+    chips: ['Oui, des photos', 'Oui, un logo', 'Les deux', 'Non, à créer de zéro'],
+  },
+  {
+    key: 'size',
+    prompt: 'Où sera-t-il utilisé ?',
+    chips: ['Réseaux sociaux', 'Impression (A4 / A5)', 'Bannière / roll-up', 'Pas sûr'],
+  },
+  {
+    key: 'deadline',
+    prompt: 'Pour quand en avez-vous besoin ?',
+    chips: ['Sous 24 heures', 'En 2–3 jours', 'Cette semaine'],
+  },
+  {
+    key: 'phone',
+    prompt: 'Dernière question : quel numéro WhatsApp ou téléphone pour vous joindre ?',
+  },
+];
+
 export interface FaqItem {
   question: string;
   answer: string;
@@ -355,9 +539,14 @@ export interface FaqItem {
 
 export const STUDIO_FAQS: FaqItem[] = [
   {
+    question: 'Do you work with clients outside Tamale or outside Ghana?',
+    answer:
+      'Yes! While Smart Don Graphics is based in Tamale, Ghana, we design for clients worldwide—across Ghana, Nigeria, the UK, USA, Canada, Europe, and beyond. All digital designs are delivered globally via WhatsApp and your Order Vault within 24 hours, with international quotes available in USD, GBP, or EUR.',
+  },
+  {
     question: 'How do I send my photos, logo, or text?',
     answer:
-      'Tap any design or WhatsApp button to open chat directly with Smart Don. You can send photos as normal images or WhatsApp Documents for maximum print clarity, along with your text details.',
+      'Tap any design or WhatsApp button to open chat directly with Smart Don, or attach your photo/logo inside a brief. You can send photos as normal images or WhatsApp Documents for maximum print clarity, along with your text details.',
   },
   {
     question: 'How fast will I get my finished design?',
@@ -372,12 +561,27 @@ export const STUDIO_FAQS: FaqItem[] = [
   {
     question: 'What file formats will I receive?',
     answer:
-      'You receive high-resolution PNG/JPG files ready to post on WhatsApp Status, Instagram, and Facebook, plus print-ready PDF files when you need flyers, business cards, or banners printed.',
+      'You receive high-resolution PNG/JPG files ready to post on WhatsApp Status, Instagram, and Facebook, plus print-ready PDF files when you need flyers, business cards, or banners printed anywhere in the world.',
   },
   {
-    question: 'How do I make payment?',
+    question: 'How do I make payment locally or from abroad?',
     answer:
-      'You can pay easily via MTN Mobile Money (0257201644) or GCB Bank transfer (8121010065587), both under the name Ali Sulemana. Just send your payment screenshot on WhatsApp to confirm.',
+      'Pay directly on this site through Paystack using MTN, Telecel, or AirtelTigo Mobile Money, Visa, Mastercard, Apple Pay, or Bank Transfer. Need Wise, Remitly, WorldRemit, or Western Union? Check our Global Transfers backup details or message Smart Don on WhatsApp.',
+  },
+  {
+    question: 'Can you design in UK/EU or US/Canada print sizes?',
+    answer:
+      'Yes! Pick A4, A5, or A3 for UK/Europe print shops, or US Letter (8.5×11"), 4×6", and Tabloid (11×17") for US/Canada print shops inside our Quote Estimator. Every print PDF is exported with proper bleed and crisp resolution.',
+  },
+  {
+    question: 'Can I get an official quote or proforma invoice for my organization?',
+    answer:
+      'Yes. Inside the Quote Estimator, tap "Download Proforma Invoice / Quote", enter your company, church, or organization name, email, and country, and download a ready-to-share branded invoice with the 50% deposit breakdown.',
+  },
+  {
+    question: 'How do revisions work across different timezones?',
+    answer:
+      'Whenever your draft is ready, it appears in your live Order Tracker link. Review it whenever you are awake, tap directly on the image to pin edits, and approve it when happy—no live phone call required.',
   },
 ];
 

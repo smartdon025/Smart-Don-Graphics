@@ -56,7 +56,7 @@ export function PWAInstallButton({ variant = 'hero' }: PWAInstallButtonProps) {
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowIOSGuide(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))]"
         >
           <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1a1850] text-[#1c1a3d] dark:text-[#f1eeff] border border-[#d8d3f5] dark:border-[#2d2a6b] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
@@ -74,13 +74,13 @@ export function PWAInstallButton({ variant = 'hero' }: PWAInstallButtonProps) {
             </div>
             <ol className="mt-3 space-y-2 text-sm text-[#5b5880] dark:text-[#b3afdd] list-decimal list-inside">
               <li>
-                Tap the <strong className="text-[#14123a] dark:text-white">Share</strong> button in your Safari toolbar.
+                Open this page in <strong className="text-[#14123a] dark:text-white">Safari</strong> and tap the <strong className="text-[#14123a] dark:text-white">Share</strong> button.
               </li>
               <li>
                 Scroll down and tap <strong className="text-[#14123a] dark:text-white">Add to Home Screen</strong>.
               </li>
               <li>
-                Tap <strong className="text-[#14123a] dark:text-white">Add</strong> to open SD Graphics like a phone app, even offline.
+                Tap <strong className="text-[#14123a] dark:text-white">Add</strong> to open SD Graphics like a native iPhone app.
               </li>
             </ol>
             <button
@@ -105,7 +105,7 @@ export function OfflineIndicator() {
   return (
     <div
       role="status"
-      className="fixed left-3 bottom-3 sm:left-4 sm:bottom-4 z-40 pb-[env(safe-area-inset-bottom,0px)] pointer-events-none"
+      className="fixed left-[max(0.75rem,env(safe-area-inset-left,0px))] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:left-4 sm:bottom-4 z-40 pointer-events-none"
     >
       <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#14123a] text-[#ffb400] border border-[#ffb400]/40 text-xs font-semibold shadow-lg">
         <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

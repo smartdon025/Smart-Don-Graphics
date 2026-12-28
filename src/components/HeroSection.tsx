@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { MessageCircle, ArrowRight, FileText, UserCircle2 } from 'lucide-react';
 import { HERO_STACK_SAMPLES, PortfolioSample, SITE, buildWhatsAppUrl } from '../data/siteData';
+import { AVAILABILITY_PRESETS, StudioAvailabilitySetting } from '../services/studioStore';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AppLang, COPY } from '../utils/i18n';
+import { TimezoneDeliveryBar } from './InternationalWidgets';
 
 interface HeroSectionProps {
   onSelectSample: (sample: PortfolioSample) => void;
   onOpenBrief: () => void;
   onOpenClientAccount: () => void;
   clientDisplayName?: string | null;
+  availability?: StudioAvailabilitySetting | null;
+  lang?: AppLang;
 }
 
 export function HeroSection({
@@ -15,9 +20,17 @@ export function HeroSection({
   onOpenBrief,
   onOpenClientAccount,
   clientDisplayName,
+  availability,
+  lang = 'en',
 }: HeroSectionProps) {
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
+  const labels = COPY[lang];
   const whatsappUrl = buildWhatsAppUrl(SITE.messages.general);
+  const activeAvail = availability ?? {
+    mode: 'open_rush' as const,
+    message: AVAILABILITY_PRESETS.open_rush.defaultMessage,
+  };
+  const availDotColor = AVAILABILITY_PRESETS[activeAvail.mode]?.dotColor ?? '#1faa59';
 
   const stackStyles = [
     'left-[4%] sm:left-0 top-[10%] -rotate-6 z-10',
@@ -31,14 +44,25 @@ export function HeroSection({
         <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-10 lg:gap-12 items-center">
           {/* Left Column: Typography & Primary Actions */}
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ffb400] mb-3">
-              Graphic designer in Tamale, Ghana
-            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3">
+              <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ffb400]">
+                {labels.heroEyebrow}
+              </p>
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-[#e6e3ff]">
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full shrink-0 animate-pulse"
+                  style={{ backgroundColor: availDotColor }}
+                />
+                <span>{activeAvail.message}</span>
+              </span>
+            </div>
             <h1 className="font-display text-[clamp(2.35rem,6.5vw,4.75rem)] font-extrabold leading-[1.02] tracking-[-0.03em] [text-wrap:balance] text-white">
-              Designs that make people <em className="not-italic text-[#ffb400]">stop and look.</em>
+              {labels.heroTitleStart}
+              <em className="not-italic text-[#ffb400]">{labels.heroTitleAccent}</em>
             </h1>
             <p className="mt-5 text-base sm:text-lg text-[#cfcbff] max-w-[54ch] leading-relaxed">
-              Flyers, birthday designs, business cards, banners and brand graphics. {SITE.tagline}
+              {labels.heroSubtitle} {SITE.tagline}
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -49,14 +73,14 @@ export function HeroSection({
                 className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white font-semibold text-base transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
               >
                 <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span>Start on WhatsApp</span>
+                <span>{labels.heroCtaWhatsapp}</span>
               </a>
 
               <a
                 href="#work"
                 className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-full border-2 border-white/40 hover:bg-white/10 text-white font-semibold text-base transition-colors duration-150 whitespace-nowrap shrink-0"
               >
-                <span>See the work</span>
+                <span>{labels.heroCtaWork}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </a>
 
@@ -66,7 +90,7 @@ export function HeroSection({
                 className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#ffb400] hover:text-white underline-offset-4 hover:underline transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Build a design brief</span>
+                <span>{labels.heroCtaBrief}</span>
               </button>
 
               <button
@@ -96,6 +120,9 @@ export function HeroSection({
                   <img
                     src={sample.image}
                     alt={`${sample.title} by Smart Don Graphics`}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
                     className="w-full h-full object-cover block"
                     referrerPolicy="no-referrer"
                     onError={() =>
@@ -129,6 +156,8 @@ export function HeroSection({
             </div>
           ))}
         </div>
+
+        <TimezoneDeliveryBar lang={lang} variant="dark" />
       </div>
     </section>
   );

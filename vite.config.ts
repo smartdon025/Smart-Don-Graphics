@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'Smart Don Graphics',
           short_name: 'SD Graphics',
           description:
-            'Flyers, birthday designs, logos, business cards, and banners in Tamale, Ghana.',
+            'Custom flyers, birthday designs, logos, business cards, and banners from Tamale, Ghana — delivered digitally worldwide in 24 hours.',
           theme_color: '#14123a',
           background_color: '#14123a',
           display: 'standalone',
@@ -46,9 +46,10 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          navigateFallbackDenylist: [/^\/api\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           globIgnores: ['assets/aistudio/**'],
-          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -129,6 +130,34 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) {
+              return 'firebase-vendor';
+            }
+            if (id.includes('/node_modules/lucide-react/')) {
+              return 'icons-vendor';
+            }
+            if (id.includes('/node_modules/qrcode/')) {
+              return 'qrcode-vendor';
+            }
+            if (id.includes('/node_modules/recharts/') || id.includes('/node_modules/d3-')) {
+              return 'recharts-vendor';
+            }
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'react-vendor';
+            }
+          },
+        },
       },
     },
     server: {

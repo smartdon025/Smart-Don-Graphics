@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, FileText, MessageCircle, Palette } from 'lucide-react';
 import { buildWhatsAppUrl } from '../data/siteData';
+import { AppLang } from '../utils/i18n';
 
 interface BrandPreset {
   id: string;
@@ -116,10 +117,12 @@ const PROJECT_GOALS = [
 ];
 
 interface BrandDnaSectionProps {
+  lang?: AppLang;
   onStartBriefWithContext: (label: string) => void;
 }
 
-export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProps) {
+export function BrandDnaSection({ lang = 'en', onStartBriefWithContext }: BrandDnaSectionProps) {
+  const isFr = lang === 'fr';
   const [presetId, setPresetId] = useState<string>(BRAND_PRESETS[0].id);
   const [typeId, setTypeId] = useState<string>(TYPE_STYLES[0].id);
   const [goal, setGoal] = useState<string>(PROJECT_GOALS[0]);
@@ -151,13 +154,15 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
             <div>
               <p className="text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#ff3d81] mb-2">
-                Signature consultation tool
+                {isFr ? 'Outil de consultation signature' : 'Signature consultation tool'}
               </p>
               <h2 className="font-display text-[clamp(1.9rem,4.2vw,2.9rem)] font-extrabold tracking-tight text-[#14123a] dark:text-white leading-[1.06] [text-wrap:balance]">
-                Pick your Brand DNA before you order
+                {isFr ? 'Choisissez votre ADN de marque' : 'Pick your Brand DNA before you order'}
               </h2>
               <p className="mt-2.5 text-sm sm:text-base text-[#5b5880] dark:text-[#b3afdd] max-w-[58ch]">
-                Choose a signature colour system and lettering style below to preview your brand moodboard and send it straight to Smart Don.
+                {isFr
+                  ? 'Sélectionnez une palette de couleurs et un style typographique pour prévisualiser votre direction artistique et l’envoyer à Smart Don.'
+                  : 'Choose a signature colour system and lettering style below to preview your brand moodboard and send it straight to Smart Don.'}
               </p>
             </div>
 
@@ -169,12 +174,12 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
               {copiedPalette ? (
                 <>
                   <Check className="w-4 h-4 text-[#1faa59]" aria-hidden="true" />
-                  <span>Brand DNA copied</span>
+                  <span>{isFr ? 'ADN copié' : 'Brand DNA copied'}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4" aria-hidden="true" />
-                  <span>Copy Brand DNA</span>
+                  <span>{isFr ? 'Copier l’ADN' : 'Copy Brand DNA'}</span>
                 </>
               )}
             </button>
@@ -185,7 +190,7 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
             <div className="flex flex-col justify-between gap-6">
               <div>
                 <p className="text-xs font-semibold tracking-wide uppercase text-[#5b5880] dark:text-[#b3afdd] mb-3">
-                  01. Select colour system
+                  {isFr ? '01. Système de couleurs' : '01. Select colour system'}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {BRAND_PRESETS.map((item) => {
@@ -226,7 +231,7 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
 
               <div>
                 <p className="text-xs font-semibold tracking-wide uppercase text-[#5b5880] dark:text-[#b3afdd] mb-3">
-                  02. Choose typography mood
+                  {isFr ? '02. Style typographique' : '02. Choose typography mood'}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {TYPE_STYLES.map((style) => {
@@ -254,7 +259,7 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
 
               <div>
                 <p className="text-xs font-semibold tracking-wide uppercase text-[#5b5880] dark:text-[#b3afdd] mb-3">
-                  03. Project focus
+                  {isFr ? '03. Objectif du projet' : '03. Project focus'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {PROJECT_GOALS.map((item) => {
@@ -329,7 +334,7 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
                   className={`inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-full font-semibold text-sm transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap cursor-pointer flex-1 ${preset.accentBgClass}`}
                 >
                   <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Use Brand DNA in brief</span>
+                  <span>{isFr ? 'Utiliser dans le brief' : 'Use Brand DNA in brief'}</span>
                 </button>
 
                 <a
@@ -339,7 +344,7 @@ export function BrandDnaSection({ onStartBriefWithContext }: BrandDnaSectionProp
                   className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-full bg-[#1faa59] hover:bg-[#17893f] text-white font-semibold text-sm transition-colors whitespace-nowrap flex-1"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Send DNA on WhatsApp</span>
+                  <span>{isFr ? 'Envoyer sur WhatsApp' : 'Send DNA on WhatsApp'}</span>
                 </a>
               </div>
             </div>

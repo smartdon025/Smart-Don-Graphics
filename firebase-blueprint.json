@@ -14,6 +14,7 @@
         "size": { "type": "string", "maxLength": 160 },
         "deadline": { "type": "string", "maxLength": 120 },
         "phone": { "type": "string", "minLength": 5, "maxLength": 60 },
+        "clientPhotoUrl": { "type": "string", "maxLength": 250000 },
         "status": {
           "type": "string",
           "enum": ["new", "in_progress", "completed", "archived"]
@@ -50,11 +51,16 @@
         "statusNote": { "type": "string", "maxLength": 240 },
         "eta": { "type": "string", "maxLength": 80 },
         "proofImageUrl": { "type": "string", "maxLength": 250000 },
+        "finalFileUrl": { "type": "string", "maxLength": 250000 },
         "proofStatus": {
           "type": "string",
           "enum": ["none", "pending_review", "revision_requested", "approved"]
         },
         "clientFeedback": { "type": "string", "maxLength": 400 },
+        "proofPins": {
+          "type": "array",
+          "description": "Bounded list (max 8) of client tap-to-pin coordinate notes on the draft proof image."
+        },
         "revisionsUsed": { "type": "integer" },
         "receiptAmount": { "type": "string", "maxLength": 40 },
         "paymentStatus": {
@@ -62,6 +68,7 @@
           "enum": ["unpaid", "deposit_paid", "paid"]
         },
         "paymentMethod": { "type": "string", "maxLength": 60 },
+        "paymentRef": { "type": "string", "maxLength": 120 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["trackingCode", "firstName", "designType", "stage", "updatedAt"]
@@ -80,7 +87,24 @@
             "Product promos",
             "Brand & print",
             "Events",
-            "Logos"
+            "Logos",
+            "Business ads & digital flyers",
+            "Church & school logos",
+            "Call cards (One sided)",
+            "Call cards (Two sided)",
+            "Invitation cards",
+            "Certificates",
+            "Citations",
+            "Music covers",
+            "Cloth / fabric designs",
+            "Document editing",
+            "Picture editing",
+            "Envelope designs",
+            "Label designs",
+            "YouTube thumbnails",
+            "Reel covers",
+            "Banners",
+            "Brochures"
           ]
         },
         "imageUrl": {
@@ -138,6 +162,84 @@
       },
       "required": ["enabled", "headline", "ctaLabel", "targetHref", "updatedAt"]
     },
+    "StudioAvailabilitySetting": {
+      "title": "StudioAvailabilitySetting",
+      "description": "Live studio turnaround availability badge shown in the public hero header.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["open_rush", "standard_24h", "busy", "closed"]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mode", "message", "updatedAt"]
+    },
+    "PaystackSetting": {
+      "title": "PaystackSetting",
+      "description": "Public Paystack payment page and processing fee configuration managed by the studio owner.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "checkoutUrl": {
+          "type": "string",
+          "maxLength": 240,
+          "pattern": "^(|https://(www\\.)?(paystack\\.com|paystack\\.shop)/.+)$"
+        },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "feeEnabled": { "type": "boolean" },
+        "feeType": {
+          "type": "string",
+          "enum": ["percent", "flat"]
+        },
+        "feeValue": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "checkoutUrl", "label", "updatedAt"]
+    },
+    "StudioSmsSetting": {
+      "title": "StudioSmsSetting",
+      "description": "WhatsApp and SMS order notification configuration managed by the studio owner.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ownerPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "customTemplate": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "ownerPhone", "customTemplate", "updatedAt"]
+    },
+    "StudioProfileSetting": {
+      "title": "StudioProfileSetting",
+      "description": "Smart Don owner profile picture, tagline and about-me configuration.",
+      "type": "object",
+      "properties": {
+        "photoUrl": { "type": "string", "minLength": 1, "maxLength": 250000 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoUrl", "updatedAt"]
+    },
+    "StudioInternationalSetting": {
+      "title": "StudioInternationalSetting",
+      "description": "Editable currency exchange rates, currency auto-detection flag, and international backup transfer instructions.",
+      "type": "object",
+      "properties": {
+        "usdPerGhs": { "type": "number" },
+        "eurPerGhs": { "type": "number" },
+        "gbpPerGhs": { "type": "number" },
+        "autoDetectCurrency": { "type": "boolean" },
+        "backupMethodsTitle": { "type": "string", "maxLength": 80 },
+        "backupMethodsNote": { "type": "string", "maxLength": 600 },
+        "wiseEmail": { "type": "string", "maxLength": 120 },
+        "remitlyName": { "type": "string", "maxLength": 120 },
+        "bankDetails": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["usdPerGhs", "eurPerGhs", "gbpPerGhs", "autoDetectCurrency", "updatedAt"]
+    },
     "AdminUser": {
       "title": "AdminUser",
       "description": "Studio administrator record.",
@@ -185,6 +287,96 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ClientReview": {
+      "title": "ClientReview",
+      "description": "Verified client rating and feedback tied to a completed or approved order tracking code.",
+      "type": "object",
+      "properties": {
+        "trackingCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "designType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trackingCode",
+        "clientName",
+        "designType",
+        "rating",
+        "comment",
+        "approved",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteVisit": {
+      "title": "SiteVisit",
+      "description": "Non-PII app visit / open event logged once per browser session for studio analytics.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "visitorKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "device": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "entryPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isPwa": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "visitorKey", "device", "source", "entryPath", "isPwa", "createdAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Studio discount coupon code managed by the owner and applied at checkout.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["percent", "flat"]
+        },
+        "discountValue": { "type": "number" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "expiresAtDate": { "type": "string", "maxLength": 10 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountType", "discountValue", "label", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -194,7 +386,7 @@
     },
     "/orderTracks/{trackingCode}": {
       "schema": { "$ref": "#/entities/OrderTrack" },
-      "description": "Non-PII client order tracking milestones, draft proofs, and receipt details."
+      "description": "Non-PII client order tracking milestones, draft proofs, pin feedback, and receipt details."
     },
     "/portfolioItems/{itemId}": {
       "schema": { "$ref": "#/entities/PortfolioItem" },
@@ -208,9 +400,13 @@
       "schema": { "$ref": "#/entities/PromoDeal" },
       "description": "Special bundle offers managed by the studio owner."
     },
+    "/promoCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Custom studio coupon codes managed by the studio owner and active for checkout."
+    },
     "/studioSettings/{settingId}": {
-      "schema": { "$ref": "#/entities/PromoBannerSetting" },
-      "description": "Public site-wide studio announcement banner settings."
+      "schema": { "$ref": "#/entities/StudioSmsSetting" },
+      "description": "Studio settings (promo banner, availability, paystack, whatsapp & sms order alerts, owner profile, international rates & backup payments)."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
@@ -219,6 +415,14 @@
     "/clientProfiles/{userId}": {
       "schema": { "$ref": "#/entities/ClientProfile" },
       "description": "Owner-isolated client accounts syncing orders, VIP referral passes, Brand DNA, and saved styles."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ClientReview" },
+      "description": "Verified client reviews keyed by order tracking code and moderated by the studio owner."
+    },
+    "/siteVisits/{visitId}": {
+      "schema": { "$ref": "#/entities/SiteVisit" },
+      "description": "Anonymous, non-PII app open & website visit records visible only to the studio owner."
     }
   }
 }

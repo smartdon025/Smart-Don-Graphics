@@ -9,8 +9,11 @@
 
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5.25rem;
+    scroll-padding-top: calc(5.25rem + env(safe-area-inset-top, 0px));
     font-family: var(--font-body);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -19,7 +22,24 @@
     color: #1c1a3d;
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari from auto-zooming on inputs smaller than 16px */
+  @supports (-webkit-touch-callout: none) {
+    @media (max-width: 639px) {
+      input:not([type='checkbox']):not([type='radio']):not([type='range']),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
   }
 
   html.dark body {
@@ -59,11 +79,75 @@ html.reduce-motion *::after {
 }
 
 @media print {
-  header, footer, .fixed {
+  header,
+  footer,
+  .fixed:not(.sd-print-root),
+  .sd-no-print {
     display: none !important;
   }
   body {
     background: #ffffff !important;
     color: #14123a !important;
+  }
+  body:has(.sd-print-root) main,
+  body:has(.sd-print-root) header,
+  body:has(.sd-print-root) footer {
+    display: none !important;
+  }
+  .sd-print-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+  }
+  .sd-print-card {
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+  }
+  .sd-print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #14123a !important;
+  }
+}
+
+/* Tasteful subtle compositor-only entrance polish (zero-latency fallback if hidden) */
+.sd-card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+.sd-card-hover:hover {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-card-hover:hover {
+    transform: none;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@supports (content-visibility: auto) {
+  .sd-defer-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 720px;
   }
 }
